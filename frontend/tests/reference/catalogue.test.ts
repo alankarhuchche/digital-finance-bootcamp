@@ -10,9 +10,11 @@ import { completedCount, toggleComplete } from '../../src/progress.ts';
 
 const modules = new URL('../../src/content/modules/', import.meta.url);
 const sections = {};
+const metadata = {};
 for (const file of (await readdir(modules)).filter(file => file.endsWith('.ts'))) {
   const { default: topic } = await import(new URL(file, modules).href);
   sections[topic.id] = topicSections(topic.blocks);
+  metadata[topic.id] = topic;
 }
 const learning = MODULE_INDEX.filter(topic => topic.ready && topic.id !== 'glossary');
 
@@ -23,7 +25,7 @@ test('every glossary reference and every suggested next read has a real destinat
     if (anchor) assert.ok(sections[id].some(section => section.id === anchor), path);
   };
   assert.equal(new Set(GLOSSARY.map(entry => entry.id)).size, GLOSSARY.length);
-  assert.ok(GLOSSARY.length >= 98);
+  assert.ok(GLOSSARY.length >= 99);
   for (const entry of GLOSSARY) {
     assert.ok(entry.topics.length, entry.term);
     entry.topics.forEach(validate);
@@ -62,4 +64,11 @@ test('old progress containing the glossary and unknown IDs counts only current l
   assert.equal(completedCount(learning), learning.length);
   toggleComplete('settlement');
   assert.equal(completedCount(learning), learning.length - 1);
+});
+
+test('the reader sees the same release date and note in the catalogue and topic', () => {
+  for (const index of MODULE_INDEX.filter(topic => topic.updatedAt === '2026-11-28')) {
+    const module = metadata[index.id];
+    for (const field of ['updatedAt', 'changeType', 'changeSummary']) assert.equal(module[field], index[field], index.id);
+  }
 });

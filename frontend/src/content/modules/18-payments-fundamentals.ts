@@ -7,6 +7,9 @@ const content: ModuleContent = {
   title: 'Payments fundamentals',
   summary: 'Card schemes, interchange, acquiring, and how money actually moves when you tap your phone.',
   ready: true,
+  updatedAt: '2026-11-28',
+  changeType: 'updated',
+  changeSummary: 'Worked UK example covering customer receipt and interbank settlement.',
   blocks: [
     {
       kind: 'text',

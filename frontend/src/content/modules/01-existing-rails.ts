@@ -7,6 +7,9 @@ const content: ModuleContent = {
   title: 'The existing rails',
   summary: 'SWIFT, RTGS, correspondent banking \u2014 the baseline this is all responding to.',
   ready: true,
+  updatedAt: '2026-11-28',
+  changeType: 'updated',
+  changeSummary: 'Updated UK settlement timings, correspondent account postings and the Swift ISO 20022 migration.',
   blocks: [
     {
       kind: 'text',

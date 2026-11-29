@@ -6,10 +6,13 @@ const content: ModuleContent = {
   title: 'Digital identity & KYC',
   summary: 'How identity verification works, why it costs so much, and what blockchain changes.',
   ready: true,
+  updatedAt: '2026-11-28',
+  changeType: 'updated',
+  changeSummary: 'Clarified what the 2022 financial crime compliance cost study measured.',
   blocks: [
     {
       kind: 'text',
-      body: `Nothing in digital finance — stablecoins, tokenized deposits, DeFi, CBDC — can reach mainstream adoption without solving the identity problem. Every regulated entity must verify who its customers are (KYC — Know Your Customer), screen them against sanctions lists (AML — Anti-Money Laundering), and monitor transactions for suspicious activity. This compliance layer is invisible to most consumers but shapes everything about how financial products are built, priced, and distributed.`,
+      body: `A bank opening an account needs to establish who its customer is and, for a company, who owns or controls it. Sanctions screening and transaction monitoring answer different questions about the people involved and the activity on the account. A digital credential may help verify identity. The institution still has to make and evidence its own decisions.`,
     },
     {
       kind: 'text',

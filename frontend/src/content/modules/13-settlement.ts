@@ -7,6 +7,9 @@ const content: ModuleContent = {
   title: 'Settlement & infrastructure',
   summary: 'How banks link the two legs of a trade, fund settlement and check the final records.',
   ready: true,
+  updatedAt: '2026-11-28',
+  changeType: 'expanded',
+  changeSummary: 'Work through a £100,000 bond trade, a missing cash confirmation and the final reconciliation. Includes a CLS foreign exchange example.',
   blocks: [
     {
       kind: 'text',

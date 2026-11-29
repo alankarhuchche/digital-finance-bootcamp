@@ -6,6 +6,9 @@ const content: ModuleContent = {
   title: 'Failure modes',
   summary: 'Depegs, hacks, custody and smart contract risk.',
   ready: true,
+  updatedAt: '2026-11-28',
+  changeType: 'updated',
+  changeSummary: 'Updated the Mango Markets case with the district court ruling and subsequent appeal.',
   blocks: [
     {
       kind: 'text',
