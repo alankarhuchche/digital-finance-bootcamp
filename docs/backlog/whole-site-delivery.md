@@ -27,4 +27,4 @@ The audit also identified older case studies with named but unlinked sources, un
 
 ## Resume
 
-Open this file, check `git status` and `git log --oneline`, then resume from the first unfinished row. Frontend checks run from `frontend/` with `npm test` and `npm run build`.
+Open this file, check `git status` and `git log --oneline`, then resume from the first unfinished row. Frontend checks run from `frontend/` with `npm test` and `npm run build`. From the repository root, run `python scripts/check_reader_journeys.py` with Python Playwright and Chromium installed. Supply `--chromium /path/to/chromium` to use a separate executable.
