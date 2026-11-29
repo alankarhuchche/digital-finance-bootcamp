@@ -1,3 +1,4 @@
+import { glossaryFor } from '../content/reference';
 import { TERM_DEFINITIONS } from '../content/termDefinitions';
 
 // Sorted longest-alias-first so longer matches win over shorter overlapping ones.
@@ -36,9 +37,15 @@ export function enhanceTerms(rawInput: string): string {
   // One enhancement per term across the whole call (consistent with previous behaviour).
   const seenTerms = new Set<string>();
 
+  let inLink = false;
   const processed = segments.map(seg => {
     if (seg === '') return seg;
-    if (seg.startsWith('<')) return seg; // HTML tag — pass through unchanged
+    if (seg.startsWith('<')) {
+      if (/^<a(?:\s|>)/i.test(seg)) inLink = true;
+      if (/^<\/a\s*>/i.test(seg)) inLink = false;
+      return seg;
+    }
+    if (inLink) return seg;
 
     // Find all non-overlapping term matches within this text segment.
     // Positions refer to the original segment, not any generated HTML.
@@ -82,7 +89,9 @@ export function enhanceTerms(rawInput: string): string {
       if (start > pos) parts.push(seg.slice(pos, start));
 
       const fullFormAttr = def.fullForm ? ` data-full="${escAttr(def.fullForm)}"` : '';
-      const glossaryAttr = def.glossaryId ? ` data-glossary="${escAttr(def.glossaryId)}"` : '';
+      const entry = glossaryFor(def.term);
+      const path = entry ? `/topic/glossary#term-${entry.id}` : def.glossaryId ? `/topic/${def.glossaryId}` : '';
+      const glossaryAttr = path ? ` data-glossary="${escAttr(path)}"` : '';
 
       parts.push(
         `<span class="term-help" tabindex="0" role="button"` +
@@ -107,7 +116,7 @@ export function bindTermPopovers(container: HTMLElement): void {
 
       const simple = trigger.dataset.simple ?? '';
       const full = trigger.dataset.full;
-      const glossaryId = trigger.dataset.glossary;
+      const path = trigger.dataset.glossary;
       const term = trigger.dataset.term ?? '';
 
       const pop = document.createElement('div');
@@ -116,7 +125,7 @@ export function bindTermPopovers(container: HTMLElement): void {
       pop.innerHTML = `
         ${full ? `<span class="term-help__full">${term} — ${full}</span>` : `<span class="term-help__full">${term}</span>`}
         <p class="term-help__text">${simple}</p>
-        ${glossaryId ? `<a class="term-help__link" href="/topic/glossary">View glossary</a>` : ''}
+        ${path ? `<a class="term-help__link" href="${path}">${path.includes('#term-') ? 'View glossary entry' : 'Read the topic'}</a>` : ''}
       `;
 
       trigger.appendChild(pop);
@@ -138,8 +147,8 @@ export function bindTermPopovers(container: HTMLElement): void {
       });
     };
 
-    trigger.addEventListener('click', (e) => { e.stopPropagation(); handler(); });
-    trigger.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); handler(); } });
+    trigger.addEventListener('click', e => { if (e.target === trigger) { e.stopPropagation(); handler(); } });
+    trigger.addEventListener('keydown', (e) => { if (e.target === trigger && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.stopPropagation(); handler(); } });
   });
 }
 

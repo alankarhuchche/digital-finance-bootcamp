@@ -19,6 +19,7 @@ const content: ModuleContent = {
     },
     {
       kind: 'text',
+      anchor: 'cls-and-fx-settlement',
       heading: 'CLS and FX settlement',
       body: `<p>A bank buys dollars with sterling. If it sends sterling first and the other bank fails, the full amount paid is at risk. Under <b>payment versus payment (PvP)</b>, CLS settles one currency leg only if the other settles. This removes that principal risk for transactions settled through CLS. Trades settled outside the service need their own arrangements.</p>
 <p>CLS also nets members’ funding requirements. A member must still deliver the right currency by its funding deadline. <a href="${CLS_SOURCE}" target="_blank" rel="noopener">How CLSSettlement works</a></p>`,
@@ -60,6 +61,7 @@ const content: ModuleContent = {
     },
     {
       kind: 'text',
+      anchor: 'delivery-versus-payment',
       heading: 'Two ways to link delivery and payment',
       body: `<p>On one ledger, a single transaction can deliver a bond and transfer the cash together. Across two systems, delivery versus payment (DvP) needs a mechanism that makes final delivery conditional on final payment. Sending two instructions close together leaves the trade exposed if only one settles.</p>
 <p>In Project Helvetia phase I, the BIS, the Swiss National Bank and SIX tested two designs. One used wholesale central bank digital currency on a DLT platform. The other linked the securities platform to the existing central bank payment system. These were proofs of concept. An operator implementing either design needs clear finality rules, funding arrangements and a way to resolve an uncertain outcome. <a href="${HELVETIA_SOURCE}" target="_blank" rel="noopener">BIS, Project Helvetia phase I</a></p>`,
@@ -71,6 +73,7 @@ const content: ModuleContent = {
     },
     {
       kind: 'case',
+      anchor: 'bond-settlement',
       heading: 'A bond ready for delivery',
       data: {
         title: "A bond trade across two records",

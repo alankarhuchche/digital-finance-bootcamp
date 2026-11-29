@@ -32,11 +32,13 @@ const content: ModuleContent = {
     },
     {
       kind: 'text',
+      anchor: 'nostro-vostro',
       heading: 'Nostro/vostro: how correspondent banking actually works',
       body: 'A nostro account is "our account at your bank." A vostro is "your account at our bank." They are the same account viewed from two sides. If Bank A holds an account at Bank B denominated in Bank B\u2019s currency, Bank A calls it a nostro and Bank B calls it a vostro. Banks must pre-fund these accounts in each currency they want to transact in, which ties up liquidity. A large global bank might maintain hundreds of nostro accounts across dozens of currencies. This is why correspondent banking is expensive. It is not just the per-transaction fees, it is the cost of capital sitting idle in pre-funded accounts around the world. Every dollar locked in a nostro account is a dollar that cannot be deployed elsewhere. This trapped-liquidity problem is a recurring theme, and it is what on-demand liquidity proposals (the DeFi topic) and PvP settlement mechanisms (the Tokenization topic) are trying to solve.',
     },
     {
       kind: 'matrix',
+      anchor: 'uk-payment-rails',
       heading: 'Comparing the major rail types',
       data: {
         columns: ['Typical speed', 'Operating hours', 'Cross-border?', 'Settlement finality'],

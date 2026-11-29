@@ -1,6 +1,6 @@
 import type { ModuleContent, ContentBlock } from '../types';
 import type { ChapterSpec, SourceLink } from '../../types';
-import { GBTD_HOOK, GBTD_SCENE, GBTD_USE_CASES } from '../../data/gbtdStory';
+import { GBTD_HOOK, GBTD_SCENE, GBTD_USE_CASES } from '../../data/gbtdStory.ts';
 
 // Nine chapters: the problem, two layers of why, the mechanism, a hands-on example,
 // other uses, the evidence, the limits and a check. Facts as reported at 12 Nov 2026.

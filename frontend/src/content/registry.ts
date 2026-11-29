@@ -26,7 +26,7 @@ export const MODULE_INDEX: ModuleMeta[] = [
   { id: 'bank-strategy', number: '15', title: 'Bank strategy', summary: 'Why banks simultaneously defend deposits and offer stablecoin access — the deliberate hedge.', ready: true },
   { id: 'failure-modes', number: '16', title: 'Failure modes', summary: 'Depegs, hacks, custody and smart contract risk.', ready: true, updatedAt: '2026-11-28', changeType: 'updated', changeSummary: 'Updated the Mango Markets case with the district court ruling and subsequent appeal.' },
   { id: 'whats-next', number: '22', title: `What's next`, summary: 'Informed views on where digital finance in payments is heading — and where this analysis could be wrong.', ready: true },
-  { id: 'glossary', number: '17', title: 'Glossary', summary: 'Every term, searchable, linked back to its topic.', ready: true, updatedAt: '2026-07-03', changeType: 'updated', changeSummary: 'Term recognition and popover support improved across all topics.' },
+  { id: 'glossary', number: '17', title: 'Glossary', summary: 'Every term, searchable, linked back to its topic.', ready: true, updatedAt: '2026-11-28', changeType: 'expanded', changeSummary: 'Search 98 terms and follow each definition to a lesson. Each entry has a shareable link.' },
 ];
 
 const LOADERS: Record<string, () => Promise<{ default: ModuleContent }>> = {

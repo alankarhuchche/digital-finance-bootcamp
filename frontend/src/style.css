@@ -3624,3 +3624,26 @@ svg.world-map { width: 100%; height: auto; display: block; }
 .uca-src a { color: var(--text-dim); }
 .uca-empty { margin: 0; padding: 14px 16px; border: 1px dashed var(--grid); border-radius: 12px; font-size: 14px; color: var(--text-dim); }
 .uca-foot { margin: 0; max-width: 900px; font-size: 12.5px; line-height: 1.6; color: #7893AC; }
+
+/* Shared search, glossary and fragment targets */
+.sidebar-nav[hidden], .glossary-entry[hidden] { display: none; }
+a.nav-item { text-decoration: none; }
+.search-result { flex-direction: column; align-items: flex-start; gap: 3px; }
+.search-result small { color: var(--text-dim); font-size: 11px; }
+.reference-status { color: var(--text-dim); font: 12px 'IBM Plex Mono', monospace; margin: 10px 0; }
+.sidebar-status { padding: 0 20px; }
+.sidebar-status:empty { margin: 0; }
+.glossary-list { margin: 18px 0; }
+.glossary-entry { border-top: 1px solid var(--grid); padding: 16px 0; }
+.glossary-entry h2 { margin: 0; font-size: 1.1rem; }
+.glossary-entry h2 a { color: var(--text); text-decoration: none; }
+.glossary-entry h2 a:hover { text-decoration: underline; }
+.glossary-entry p { margin: 8px 0; line-height: 1.6; }
+.glossary-links { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: .85rem; }
+.glossary-links a, .related-reading a { color: var(--amber); text-underline-offset: 3px; }
+.glossary-entry, .block-heading[id] { scroll-margin-top: 16px; }
+@media (max-width: 768px) {
+  .glossary-entry, .block-heading[id] { scroll-margin-top: 60px; }
+}
+
+.related-reading { margin: 28px 0 12px; padding-top: 16px; border-top: 1px solid var(--grid); }

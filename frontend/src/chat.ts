@@ -176,6 +176,8 @@ function extractPlainText(blocks: ContentBlock[]): string {
       parts.push(gbtdScenePlainText(block.data));
     } else if (block.kind === 'usecase-atlas') {
       parts.push(useCaseAtlasPlainText(block.data));
+    } else if (block.kind === 'glossary') {
+      for (const entry of block.data) parts.push(entry.term + ' — ' + entry.definition);
     } else if (block.kind === 'text') {
       parts.push(stripHtml(block.body));
     } else if (block.kind === 'matrix' && 'data' in block) {

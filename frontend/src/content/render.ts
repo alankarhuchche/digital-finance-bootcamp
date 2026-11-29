@@ -1,4 +1,8 @@
 import type { ModuleContent, ContentBlock } from './types';
+import { MODULE_INDEX, findCategory } from './registry';
+import { RELATED_READING } from './relatedReading';
+import { topicSections } from './sections';
+import { renderGlossary } from '../viz/glossary';
 import { renderStack } from '../viz/stack';
 import { renderScatter } from '../viz/scatter';
 import { renderFlow } from '../viz/flow';
@@ -20,7 +24,7 @@ import { renderChapter, renderChapterNav } from '../viz/chapters';
 import { renderStatusCards } from '../viz/statusCards';
 import { renderUseCaseAtlas } from '../viz/useCaseAtlas';
 import { renderChatWidget } from '../chat';
-import { buildTopicLink, buildTopicSummaryText, buildLinkedInSnippet, copyAndToast } from '../utils/share';
+import { buildTopicLink, buildTopicSummaryText, buildLinkedInSnippet, copyAndToast, isPlainClick } from '../utils/share';
 import { enhanceTerms, bindTermPopovers } from '../viz/termHelp';
 
 function formatTopicDate(iso: string): string {
@@ -33,7 +37,6 @@ export async function renderModule(container: HTMLElement, mod: ModuleContent, s
   // Apply or remove wide layout class before rendering
   container.classList.toggle('topic-layout-wide', mod.layout === 'wide');
 
-  const { MODULE_INDEX, findCategory } = await import('./registry');
   if (signal.aborted) return;
   const curIdx = MODULE_INDEX.findIndex(m => m.id === mod.id);
   const category = findCategory(mod.id);
@@ -78,20 +81,34 @@ export async function renderModule(container: HTMLElement, mod: ModuleContent, s
   // In-content links to other topics navigate in place; modified clicks keep browser behaviour.
   body.addEventListener('click', (e) => {
     const link = (e.target as Element).closest<HTMLAnchorElement>('a[data-topic]');
-    if (!link || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    if (!link || !isPlainClick(e)) return;
     e.preventDefault();
-    window.dispatchEvent(new CustomEvent('navigate', { detail: `/topic/${link.dataset.topic}` }));
+    window.dispatchEvent(new CustomEvent('navigate', { detail: link.pathname + link.search + link.hash }));
   });
 
   // Once a topic starts using chapter headings, block headings inside chapters drop to h3.
   let inChapter = false;
-  for (const block of mod.blocks) {
+  const headings = new Map(topicSections(mod.blocks).map(section => [section.index, section.id]));
+  for (const [index, block] of mod.blocks.entries()) {
     if (block.kind === 'chapter') inChapter = true;
     const section = document.createElement('section');
     section.className = 'block';
     body.appendChild(section);
-    await renderBlock(section, block, topicUrl, inChapter ? 'h3' : 'h2');
+    await renderBlock(section, block, topicUrl, inChapter ? 'h3' : 'h2', headings.get(index));
     if (signal.aborted) return;
+  }
+
+  const related = RELATED_READING[mod.id];
+  if (related) {
+    const aside = document.createElement('aside');
+    aside.className = 'related-reading';
+    aside.setAttribute('aria-label', 'Related reading');
+    const link = document.createElement('a');
+    link.href = `/topic/${related.destination}`;
+    link.dataset.topic = related.destination.split('#')[0];
+    link.textContent = related.label;
+    aside.append(link);
+    body.append(aside);
   }
 
   // Previous / Next topic navigation
@@ -118,6 +135,7 @@ export async function renderModule(container: HTMLElement, mod: ModuleContent, s
 
   nav.querySelectorAll<HTMLElement>('.topic-nav-btn').forEach(btn => {
     btn.addEventListener('click', (e) => {
+      if (!isPlainClick(e)) return;
       e.preventDefault();
       window.dispatchEvent(new CustomEvent('navigate', { detail: `/topic/${btn.dataset.id}` }));
     });
@@ -130,10 +148,11 @@ export async function renderModule(container: HTMLElement, mod: ModuleContent, s
   });
 }
 
-async function renderBlock(section: HTMLElement, block: ContentBlock, topicUrl: string, level: 'h2' | 'h3'): Promise<void> {
+async function renderBlock(section: HTMLElement, block: ContentBlock, topicUrl: string, level: 'h2' | 'h3', anchor?: string): Promise<void> {
   if ('heading' in block && block.heading) {
     const h = document.createElement(level);
     h.className = level === 'h3' ? 'block-heading block-subheading' : 'block-heading';
+    if (anchor) { h.id = anchor; h.tabIndex = -1; }
     h.textContent = block.heading;
     section.appendChild(h);
   }
@@ -142,6 +161,9 @@ async function renderBlock(section: HTMLElement, block: ContentBlock, topicUrl: 
   section.appendChild(mount);
 
   switch (block.kind) {
+    case 'glossary':
+      renderGlossary(mount, block.data);
+      break;
     case 'text':
       mount.innerHTML = `<div class="prose">${enhanceTerms(block.body)}</div>`;
       break;
