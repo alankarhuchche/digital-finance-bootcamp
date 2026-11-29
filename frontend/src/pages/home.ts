@@ -6,6 +6,13 @@ import { renderBankRouteMap } from '../viz/bankRouteMap';
 import { isPlainClick, paymentJourneyPath } from '../utils/share';
 import { focusSection, writeHistory } from '../utils/navigation';
 
+const routeReading: Record<string, { href: string; label: string }> = {
+  domestic: { href: '/topic/existing-rails#uk-payment-rails', label: 'Compare UK payment rails →' },
+  tokenised: { href: '/topic/settlement#bond-settlement', label: 'Work through a bond settlement →' },
+  'cross-border': { href: paymentJourneyPath('compare', 'bank-only'), label: 'Compare four ways to pay this supplier →' },
+  stablecoin: { href: paymentJourneyPath('sandwich'), label: 'Follow the stablecoin route to a bank account →' },
+};
+
 export function renderHomePage(
   app: HTMLElement,
   navigate: (path: string) => void,
@@ -85,9 +92,9 @@ export function renderHomePage(
   const mapLink = app.querySelector<HTMLAnchorElement>('.brm-topics-link')!;
   const routeMapMount = app.querySelector<HTMLElement>('#bankRouteMapMount');
   if (routeMapMount) renderBankRouteMap(routeMapMount, scenario => {
-    const supplier = scenario.id === 'cross-border';
-    mapLink.href = supplier ? paymentJourneyPath('compare', 'bank-only') : '#topics-section';
-    mapLink.textContent = supplier ? 'Compare four ways to pay this supplier →' : 'Browse all topics →';
+    const destination = routeReading[scenario.id];
+    mapLink.href = destination?.href ?? '#topics-section';
+    mapLink.textContent = destination?.label ?? 'Browse all topics →';
   });
 
   app.querySelectorAll<HTMLAnchorElement>('.jump-link, .brm-topics-link').forEach(link => {
@@ -150,7 +157,7 @@ function renderCategoryIndex(): string {
 }
 
 function renderTopicCard(m: (typeof MODULE_INDEX)[number]): string {
-  const done = m.ready && isComplete(m.id);
+  const done = m.ready && m.id !== 'glossary' && isComplete(m.id);
   const badgeLabel = m.changeType === 'new' ? 'New' : m.changeType === 'expanded' ? 'Expanded' : m.changeType === 'updated' ? 'Updated' : '';
   return `
     <div class="topic-card anim-stagger ${done ? 'topic-card-done' : ''}" data-id="${m.id}" data-ready="${m.ready}" role="button" tabindex="0">

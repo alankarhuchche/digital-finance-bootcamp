@@ -1,3 +1,4 @@
+import { FPS_SETTLEMENT, FPS_SOURCE } from '../paymentsFacts.ts';
 import type { ModuleContent } from '../types';
 
 const content: ModuleContent = {
@@ -6,6 +7,9 @@ const content: ModuleContent = {
   title: 'Payments fundamentals',
   summary: 'Card schemes, interchange, acquiring, and how money actually moves when you tap your phone.',
   ready: true,
+  updatedAt: '2026-11-28',
+  changeType: 'updated',
+  changeSummary: 'Worked UK example covering customer receipt and interbank settlement.',
   blocks: [
     {
       kind: 'text',
@@ -46,7 +50,7 @@ const content: ModuleContent = {
       kind: 'matrix',
       heading: 'Payment methods compared',
       data: {
-        columns: ['Settlement to merchant', 'Cost to merchant', 'Consumer protection', 'Cross-border'],
+        columns: ['When the merchant sees funds', 'Cost to merchant', 'Consumer protection', 'Cross-border'],
         items: [
           { id: 'card', label: 'Card (Visa/MC)', color: '#E8A33D', values: ['T+1 to T+2 business days', '1.5–2.5% (MSC)', 'Strong — chargeback rights', 'Yes, with FX markup (2–3%)'] },
           { id: 'bank', label: 'Bank transfer (FPS)', color: '#5FB3A3', values: ['Near-instant', 'Free or very low', 'Limited — no chargeback', 'No (domestic only)'] },
@@ -63,14 +67,15 @@ const content: ModuleContent = {
     },
     {
       kind: 'case',
-      heading: 'Real-time payments: the incumbent response',
+      heading: 'When a Faster Payment settles',
       data: {
-        title: 'UK Faster Payments and the global push for instant settlement',
-        dateRange: 'Launched May 2008, ongoing',
-        whatHappened: `The UK launched Faster Payments in 2008 — one of the world's first real-time payment systems. By 2026 it processes over 4 billion transactions per year, settling in under 2 seconds, 24/7/365. India's UPI (2016) went further, handling 14+ billion transactions per month by 2026 with zero consumer fees. Brazil's Pix (2020) reached 150 million users in under 3 years. The US launched FedNow in July 2023, finally bringing real-time payments to the Federal Reserve system.`,
-        whyItMatters: `Real-time payment systems are the incumbent financial system's answer to the "payments are too slow" argument. In countries with mature instant payment infrastructure, the case for blockchain-based retail payments weakens — the speed advantage disappears. This is partly why India and Brazil have deprioritized retail CBDC despite being active in wholesale: their existing rails already solve the speed problem for consumers.`,
-        source: 'Pay.UK annual statistics; NPCI (India) monthly reports; Banco Central do Brasil Pix data',
-        verifiedAsOf: 'June 2026',
+        title: 'A UK shop receives a Faster Payment',
+        dateRange: 'UK Faster Payments Service',
+        whatHappened: `A customer pays a shop on Saturday. The shop’s bank can credit its account in seconds, and the shop can use the money. ${FPS_SETTLEMENT}`,
+        whyItMatters: 'The shop looks for a credit on its account. The bank checks its net position against the settlement entry in RTGS. The two records answer different questions and can have different dates.',
+        source: 'Bank of England, Payment and settlement',
+        sourceUrl: FPS_SOURCE,
+        verifiedAsOf: '28 November 2026',
       },
     },
     {
@@ -84,7 +89,7 @@ const content: ModuleContent = {
         questions: [
           { question: 'In the four-party card model, who takes the credit risk when you buy something with your credit card?', options: ['The card scheme (Visa/Mastercard)', 'The acquiring bank', 'The issuing bank (your bank)', 'The merchant'], correctIndex: 2, explanation: 'The issuing bank extends credit to the cardholder and bears the risk of non-payment.' },
           { question: 'What is interchange, and who pays it?', options: ['A fee paid by the cardholder to Visa/Mastercard', 'A fee paid by the acquiring bank to the issuing bank, regulated by caps in the EU/UK', 'A tax on card transactions collected by the government', 'A subscription fee merchants pay to accept cards'], correctIndex: 1, explanation: 'Interchange flows from the acquirer to the issuing bank and is the largest component of the merchant service charge, capped at ~0.3% for credit in the EU.' },
-          { question: 'Why do countries with mature real-time payment systems (UK, India, Brazil) deprioritize retail CBDC?', options: ['Their central banks lack technical capability', 'Real-time payments already solve the consumer speed problem, weakening the CBDC case', 'Retail CBDC is banned in those jurisdictions', 'Their populations prefer cash over digital payments'], correctIndex: 1, explanation: 'When Faster Payments, UPI, or Pix already settle in seconds for free, the "payments are too slow" argument for retail CBDC loses force.' },
+          { question: 'A shop can spend a UK Faster Payment received on Saturday. What has happened?', options: ['The banks have settled that individual payment in RTGS', 'The shop’s account has been credited. The banks settle their net positions in a business-day cycle.', 'The shop must wait for RTGS before using the money', 'The card scheme has authorised the purchase'], correctIndex: 1, explanation: FPS_SETTLEMENT },
         ],
       },
     },

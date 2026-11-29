@@ -6,6 +6,9 @@ const content: ModuleContent = {
   title: 'Failure modes',
   summary: 'Depegs, hacks, custody and smart contract risk.',
   ready: true,
+  updatedAt: '2026-11-28',
+  changeType: 'updated',
+  changeSummary: 'Updated the Mango Markets case with the district court ruling and subsequent appeal.',
   blocks: [
     {
       kind: 'text',
@@ -47,12 +50,13 @@ const content: ModuleContent = {
       kind: 'case',
       heading: 'The oracle category: Mango Markets',
       data: {
-        title: 'Mango Markets oracle manipulation ($114M, October 2022)',
-        dateRange: '11 October 2022',
-        whatHappened: `Avraham Eisenberg exploited Mango Markets, a Solana-based decentralized exchange, by manipulating the price of the MNGO token on thin-liquidity markets. He took a large perp position on Mango, then used a second account to buy MNGO spot on low-liquidity venues, pumping the oracle price. With his paper profits inflated by the manipulated oracle, he borrowed $114 million in other assets from the Mango treasury — effectively draining the protocol. Eisenberg openly acknowledged the trade on Twitter, calling it a "profitable trading strategy." He was later arrested by the FBI in Puerto Rico and charged with commodities fraud and market manipulation. In April 2024, a federal jury convicted him on all counts.`,
-        whyItMatters: `Oracle manipulation attacks expose a fundamental dependency in DeFi: protocols that rely on external price feeds are only as secure as those feeds. Unlike smart contract exploits (which require finding a code bug) or bridge exploits (which require compromising keys), oracle manipulation can be executed by anyone with enough capital to move a thin market. Mango's design assumed that the oracle price reflected true market value — a reasonable assumption on liquid markets, but catastrophically wrong on a token with $2M in daily trading volume. The case also established legal precedent: Eisenberg's conviction confirmed that exploiting a DeFi protocol's economic design is a federal crime, not just a "profitable trading strategy."`,
-        source: 'DOJ indictment (Dec 2022); jury verdict (Apr 2024); on-chain transaction analysis by Arkham Intelligence',
-        verifiedAsOf: 'June 2026',
+        title: "Mango Markets and collateral valuation",
+        dateRange: "Incident in 2022 · district court ruling in 2025",
+        whatHappened: "Mango Markets accepted a market price that overstated the value of collateral. A jury convicted Avraham Eisenberg in April 2024. On 23 May 2025 the US district court vacated the two commodities counts for lack of venue and ordered an acquittal on the wire-fraud count. The US government appealed. See <a href='https://dockets.justia.com/docket/circuit-courts/ca2/25-1782'>Second Circuit docket 25-1782</a>.",
+        whyItMatters: "A lending decision depends on whether the collateral could actually be sold for the recorded value. Independent price checks, position limits and adequate liquidity all matter when one market supplies a reference price.",
+        source: "US District Court opinion and order",
+        sourceUrl: "https://www.nysd.uscourts.gov/sites/default/files/2025-05/23cr10%20Opinion%20and%20Order.pdf",
+        verifiedAsOf: "District court order, 23 May 2025",
       },
     },
     {
@@ -65,14 +69,14 @@ const content: ModuleContent = {
       heading: 'How the industry has responded',
       body: `The crypto industry hasn't just absorbed these losses — it has built an increasingly sophisticated defense ecosystem. <b>Bug bounties</b> have become standard practice: as of mid-2025, platforms like Immunefi have paid out over $250 million in rewards to white-hat hackers who reported vulnerabilities before they could be exploited. The largest single bounty was $10 million paid by Wormhole. <b>Formal verification</b> — using mathematical proofs to verify that smart contract code behaves as intended — has moved from academic curiosity to industry practice, with firms like Runtime Verification and Certora working with major protocols. <b>Multi-sig improvements</b> have raised the bar: after Ronin's 5-of-9 compromise, most bridges now require higher thresholds, time-locked transactions, and hardware security modules for validator keys. <b>Insurance protocols</b> like Nexus Mutual now offer coverage for smart contract failures, oracle manipulation, and custodial risk, though total coverage capacity (~$500M as of 2025) remains a tiny fraction of the total value locked in DeFi. Roughly $500M in coverage against tens of billions in open positions. That ratio is more informative than any industry narrative about maturity.
 
-If you've reached this point, you have a complete mental model. The glossary is your reference — every term, linked back to the topic that explained it.`,
+A missing reply also matters in traditional markets. <a href="/topic/settlement#bond-decisions" data-topic="settlement">Work through the settlement desk’s three decisions</a>, including what to do when only one system has confirmed.`,
     },
     {
       kind: 'quiz',
       heading: 'Knowledge check',
       data: {
         questions: [
-          { question: 'How did Avraham Eisenberg exploit Mango Markets, and what was the legal outcome?', options: ['He found a smart contract bug that allowed unauthorized withdrawals; charges were dropped', 'He manipulated the MNGO oracle price on thin-liquidity markets to inflate paper profits, then borrowed $114M against them; he was convicted of commodities fraud', 'He compromised the bridge validator keys and drained the treasury; he was never identified', 'He used a flash loan to exploit a reentrancy bug; the case is still pending'], correctIndex: 1, explanation: 'Eisenberg manipulated the MNGO price oracle by pumping the token on low-liquidity venues, used the inflated value as collateral to borrow $114M, and was convicted on federal commodities fraud and market manipulation charges.' },
+          { question: 'What should a lending platform check before accepting a market price as collateral value?', options: ['Whether an independent price and available liquidity support that value', 'Whether the borrower logged in successfully', 'Whether the token has a ticker symbol', 'Whether the last quote was displayed on screen'], correctIndex: 0, explanation: 'A quoted price can overstate what the collateral would raise in a sale. Compare independent prices, position size and market depth.' },
           { question: 'What is the difference between protocol risk and implementation risk?', options: ['Protocol risk only affects small projects while implementation risk affects large ones', 'Protocol risk means the design architecture itself is flawed; implementation risk means the design is sound but the code has bugs', 'Protocol risk is theoretical while implementation risk causes real losses', 'Protocol risk can be eliminated by audits while implementation risk cannot'], correctIndex: 1, explanation: 'Protocol risk (e.g., Terra/UST) is a flaw in the architecture that no audit can fix. Implementation risk (e.g., Euler) is a code bug in a sound design that a patch can resolve. The distinction changes what you need to evaluate.' },
           { question: 'Which traditional finance failure is the closest analogue to DeFi oracle manipulation, and why?', options: ['The 2008 mortgage crisis, because both involved mispriced assets', 'The Libor scandal, because banks manipulated the benchmark rate that trillions in derivatives referenced — corrupting the "price oracle" of traditional finance', 'The Enron collapse, because both involved accounting fraud', 'The dot-com bubble, because both involved speculative overvaluation'], correctIndex: 1, explanation: 'The Libor scandal is the direct analogue: banks manipulated the benchmark interest rate that served as the price oracle for trillions in traditional financial instruments, just as Eisenberg manipulated the price feed that Mango Markets relied on.' },
         ],

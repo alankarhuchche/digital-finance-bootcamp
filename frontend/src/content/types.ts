@@ -20,7 +20,10 @@ import type {
   ScSceneId,
 } from '../types';
 
-export type ContentBlock =
+import type { GlossaryEntry } from './glossary';
+
+export type ContentBlock = (
+  | { kind: 'glossary'; data: GlossaryEntry[] }
   | { kind: 'text'; heading?: string; body: string }
   | { kind: 'stack'; heading?: string; data: StackLayer[]; note?: string }
   | { kind: 'scatter'; heading?: string; data: ScatterSpec }
@@ -43,7 +46,8 @@ export type ContentBlock =
   | { kind: 'usecase-atlas'; heading?: string; data: UseCaseAtlasSpec }
   | { kind: 'gbtd-hook'; data: GbtdHookSpec }
   | { kind: 'gbtd-scene'; data: GbtdSceneSpec }
-  | { kind: 'sc-scene'; heading?: string; scene: ScSceneId };
+  | { kind: 'sc-scene'; heading?: string; scene: ScSceneId }
+) & { anchor?: string };
 
 export interface ModuleMeta {
   id: string;

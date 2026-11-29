@@ -2,6 +2,8 @@ import './style.css';
 import { MODULE_INDEX, CATEGORIES, loadModuleContent } from './content/registry';
 import { renderModule } from './content/render';
 import { isComplete, toggleComplete, completedCount } from './progress';
+import { bindSidebarSearch } from './viz/sidebarSearch';
+import { isPlainClick } from './utils/share';
 import { destroyChatWidget } from './chat';
 import { renderHomePage } from './pages/home';
 import { renderAboutPage } from './pages/about';
@@ -12,7 +14,9 @@ const sidebar = document.querySelector<HTMLElement>('#sidebar')!;
 const hamburger = document.querySelector<HTMLElement>('#hamburger')!;
 const overlay = document.querySelector<HTMLElement>('#sidebarOverlay')!;
 
-let sessionStart = Date.now();
+const sessionStart = Date.now();
+const learningTopics = MODULE_INDEX.filter(topic => topic.ready && topic.id !== 'glossary');
+const mobileMenu = matchMedia('(max-width: 768px)');
 
 // ── Routing ──────────────────────────────────────────────────
 
@@ -58,19 +62,19 @@ window.addEventListener('navigate', ((e: CustomEvent) => navigate(e.detail)) as 
 // ── Sidebar ──────────────────────────────────────────────────
 
 function renderSidebar(): void {
-  const total = MODULE_INDEX.filter(m => m.id !== 'glossary').length;
-  const done = completedCount();
+  const total = learningTopics.length;
+  const done = completedCount(learningTopics);
 
   sidebar.innerHTML = `
     <div class="sidebar-header">
-      <button class="sidebar-close" id="sidebarClose">✕</button>
-      <a class="sidebar-brand-link" id="sidebarHome" role="link" tabindex="0" aria-label="Go to homepage">
+      <button class="sidebar-close" id="sidebarClose" type="button" aria-label="Close navigation">✕</button>
+      <a class="sidebar-brand-link" id="sidebarHome" href="/" aria-label="Go to homepage">
         <p class="sidebar-brand">Banking Rails</p>
         <h2 class="sidebar-title">to Digital Finance</h2>
       </a>
     </div>
     <div class="sidebar-search">
-      <input class="search-input" id="sidebarSearch" type="text" placeholder="Search topics…" autocomplete="off" aria-label="Search topics" />
+      <input class="search-input" id="sidebarSearch" type="search" placeholder="Search topics and terms…" autocomplete="off" aria-label="Search topics, sections and glossary terms" />
     </div>
     <div class="progress-row">
       <span class="progress-label">${done}/${total} explored</span>
@@ -86,14 +90,16 @@ function renderSidebar(): void {
         ${cat.ids.map(id => {
           const m = MODULE_INDEX.find(x => x.id === id);
           if (!m) return '';
-          const checked = isComplete(m.id);
-          return `<button class="nav-item${checked ? ' nav-item-done' : ''}" data-id="${m.id}" data-path="/topic/${m.id}">
+          const checked = m.ready && m.id !== 'glossary' && isComplete(m.id);
+          return `<a href="/topic/${m.id}" class="nav-item${checked ? ' nav-item-done' : ''}" data-id="${m.id}" data-path="/topic/${m.id}">
             <span>${m.title}</span>
             ${checked ? '<span class="nav-item-check">✓</span>' : ''}
-          </button>`;
+          </a>`;
         }).join('')}
       `;}).join('')}
     </nav>
+    <p class="reference-status sidebar-status" id="searchCount" role="status"></p>
+    <nav class="sidebar-nav" id="referenceSearchResults" aria-label="Search results" hidden></nav>
     <div class="sidebar-footer">
       <div class="sidebar-stats">
         <span>Session: <span id="sessionTime">&lt;1 min</span></span>
@@ -113,40 +119,28 @@ function renderSidebar(): void {
   `;
 
   sidebar.querySelectorAll<HTMLElement>('.nav-item').forEach(item => {
-    item.addEventListener('click', () => navigate(item.dataset.path!));
+    item.addEventListener('click', e => {
+      if (!isPlainClick(e)) return;
+      e.preventDefault();
+      navigate(item.dataset.path!);
+    });
   });
 
   // Brand → home
   const brandEl = sidebar.querySelector<HTMLElement>('#sidebarHome')!;
-  brandEl.addEventListener('click', () => navigate('/'));
-  brandEl.addEventListener('keydown', (e) => { if (e.key === 'Enter') navigate('/'); });
+  brandEl.addEventListener('click', e => {
+    if (!isPlainClick(e)) return;
+    e.preventDefault();
+    navigate('/');
+  });
 
   // Footer home link
   sidebar.querySelector<HTMLElement>('#sidebarHomeLink')!.addEventListener('click', () => navigate('/'));
   sidebar.querySelector<HTMLElement>('#sidebarAbout')!.addEventListener('click', () => navigate('/about'));
   sidebar.querySelector<HTMLElement>('#sidebarContact')!.addEventListener('click', () => navigate('/contact'));
 
-  sidebar.querySelector<HTMLElement>('#sidebarClose')!.addEventListener('click', closeSidebar);
-
-  const searchInput = sidebar.querySelector<HTMLInputElement>('#sidebarSearch')!;
-  searchInput.addEventListener('input', () => {
-    const q = searchInput.value.trim().toLowerCase();
-    sidebar.querySelectorAll<HTMLElement>('.nav-item').forEach(item => {
-      const m = MODULE_INDEX.find(x => x.id === item.dataset.id);
-      if (!m) return;
-      const match = !q || m.title.toLowerCase().includes(q) || m.summary.toLowerCase().includes(q);
-      item.style.display = match ? '' : 'none';
-    });
-    sidebar.querySelectorAll<HTMLElement>('.nav-category').forEach(cat => {
-      let hasVisible = false;
-      let el = cat.nextElementSibling as HTMLElement | null;
-      while (el && el.classList.contains('nav-item')) {
-        if (el.style.display !== 'none') hasVisible = true;
-        el = el.nextElementSibling as HTMLElement | null;
-      }
-      cat.style.display = hasVisible || !q ? '' : 'none';
-    });
-  });
+  sidebar.querySelector<HTMLElement>('#sidebarClose')!.addEventListener('click', () => closeSidebar(true));
+  bindSidebarSearch(sidebar, navigate);
 
   startSessionTimer();
   recordVisitCount();
@@ -158,16 +152,35 @@ function updateSidebarActive(path: string): void {
   });
 }
 
-function closeSidebar(): void {
+function closeSidebar(restoreFocus = false): void {
+  const wasOpen = sidebar.classList.contains('open');
   sidebar.classList.remove('open');
   overlay.classList.remove('open');
+  hamburger.setAttribute('aria-expanded', 'false');
+  hamburger.setAttribute('aria-label', 'Open navigation');
+  sidebar.inert = mobileMenu.matches;
+  app.inert = false;
+  if (wasOpen && restoreFocus && mobileMenu.matches) hamburger.focus();
 }
 
 hamburger.addEventListener('click', () => {
-  sidebar.classList.toggle('open');
-  overlay.classList.toggle('open');
+  if (sidebar.classList.contains('open')) { closeSidebar(true); return; }
+  sidebar.classList.add('open');
+  overlay.classList.add('open');
+  sidebar.inert = false;
+  app.inert = true;
+  hamburger.setAttribute('aria-expanded', 'true');
+  hamburger.setAttribute('aria-label', 'Close navigation');
+  sidebar.querySelector<HTMLInputElement>('#sidebarSearch')?.focus();
 });
-overlay.addEventListener('click', closeSidebar);
+overlay.addEventListener('click', () => closeSidebar(true));
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && sidebar.classList.contains('open')) {
+    event.preventDefault();
+    closeSidebar(true);
+  }
+});
+mobileMenu.addEventListener('change', () => closeSidebar());
 
 // ── Topic view ───────────────────────────────────────────────
 
@@ -201,10 +214,12 @@ async function openTopic(id: string, signal: AbortSignal): Promise<void> {
   if (signal.aborted) return;
   app.querySelector<HTMLElement>('#backBtn')!.addEventListener('click', () => navigate('/'));
 
-  const footer = document.createElement('div');
-  footer.className = 'complete-footer';
-  app.appendChild(footer);
-  renderCompleteButton(footer, id);
+  if (learningTopics.some(topic => topic.id === id)) {
+    const footer = document.createElement('div');
+    footer.className = 'complete-footer';
+    app.appendChild(footer);
+    renderCompleteButton(footer, id);
+  }
   if (location.hash) focusSection(location.hash);
 }
 

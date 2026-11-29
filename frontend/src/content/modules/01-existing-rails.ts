@@ -1,3 +1,4 @@
+import { CLS_SOURCE, FPS_SETTLEMENT, FPS_SOURCE } from '../paymentsFacts.ts';
 import type { ModuleContent } from '../types';
 
 const content: ModuleContent = {
@@ -6,6 +7,9 @@ const content: ModuleContent = {
   title: 'The existing rails',
   summary: 'SWIFT, RTGS, correspondent banking \u2014 the baseline this is all responding to.',
   ready: true,
+  updatedAt: '2026-11-28',
+  changeType: 'updated',
+  changeSummary: 'Updated UK settlement timings, correspondent account postings and the Swift ISO 20022 migration.',
   blocks: [
     {
       kind: 'text',
@@ -26,37 +30,46 @@ const content: ModuleContent = {
           { d: 'M75,54 L75,117 L160,117', animated: true, dotColor: '#E8A33D' },
           { d: 'M245,54 L245,117 L225,117' },
         ],
-        caption: 'No money actually \u201Ctravels\u201D in the SWIFT message \u2014 it carries instructions. Settlement happens through correspondent banks\u2019 own accounts with each other. Specifically, the payer\u2019s bank debits its customer and credits the correspondent\u2019s nostro account (an account it holds at the correspondent bank), while the correspondent debits the payer bank\u2019s vostro account (the mirror image of the same relationship) and credits the beneficiary\u2019s bank. Multiple hops mean multiple nostro/vostro pairs, each requiring pre-funded balances.',
+        caption: "Bank A sends the instruction and debits its customer. In this example Bank A holds an account with correspondent Bank B. Bank B debits that account to fund the onward payment. Bank A calls the account its nostro. Bank B records it as a vostro. Each bank reconciles its own postings.",
       },
     },
     {
       kind: 'text',
+      anchor: 'nostro-vostro',
       heading: 'Nostro/vostro: how correspondent banking actually works',
       body: 'A nostro account is "our account at your bank." A vostro is "your account at our bank." They are the same account viewed from two sides. If Bank A holds an account at Bank B denominated in Bank B\u2019s currency, Bank A calls it a nostro and Bank B calls it a vostro. Banks must pre-fund these accounts in each currency they want to transact in, which ties up liquidity. A large global bank might maintain hundreds of nostro accounts across dozens of currencies. This is why correspondent banking is expensive. It is not just the per-transaction fees, it is the cost of capital sitting idle in pre-funded accounts around the world. Every dollar locked in a nostro account is a dollar that cannot be deployed elsewhere. This trapped-liquidity problem is a recurring theme, and it is what on-demand liquidity proposals (the DeFi topic) and PvP settlement mechanisms (the Tokenization topic) are trying to solve.',
     },
     {
       kind: 'matrix',
+      anchor: 'uk-payment-rails',
       heading: 'Comparing the major rail types',
       data: {
         columns: ['Typical speed', 'Operating hours', 'Cross-border?', 'Settlement finality'],
         items: [
           { id: 'swift', label: 'SWIFT / correspondent', color: '#7AA7D9', values: ['1\u20133 business days', 'Bank hours, cut-offs apply', 'Yes \u2014 core use case', 'Final, but multi-hop'] },
-          { id: 'rtgs', label: 'Domestic RTGS (e.g. CHAPS)', color: '#5FB3A3', values: ['Same day, near real-time', 'Extended hours (06:00\u201320:00 UK, moving toward near-24/7)', 'No \u2014 domestic only', 'Immediate, irrevocable'] },
+          { id: 'rtgs', label: 'CHAPS', color: '#5FB3A3', values: ['Real time on settlement', 'UK business days, subject to cut-offs', 'Sterling payments through CHAPS participants', 'Each payment settles gross in central bank money'] },
           { id: 'card', label: 'Card networks', color: '#E8A33D', values: ['Seconds (auth), T+1\u20132 (settle)', '24/7 authorization', 'Yes, with FX markup', 'Auth fast, settlement delayed'] },
-          { id: 'ach', label: 'ACH / Faster Payments', color: '#C792E8', values: ['Seconds to next-day', 'Mostly 24/7 (newer schemes)', 'Limited, scheme-dependent', 'Final once cleared'] },
-          { id: 'fps', label: 'UK Faster Payments', color: '#E0726B', values: ['Seconds', '24/7/365', 'No \u2014 domestic only', 'Immediate, irrevocable (up to \u00A31M limit)'] },
+          { id: 'bacs', label: 'Bacs', color: '#C792E8', values: ['Three-working-day processing cycle', 'Working days', 'UK account payments', 'Deferred net settlement in RTGS'] },
+          { id: 'fps', label: 'UK Faster Payments', color: '#E0726B', values: ['Usually seconds to the payee', '24/7 for customers', 'UK account payments', FPS_SETTLEMENT] },
         ],
       },
     },
     {
       kind: 'text',
-      heading: 'ISO 20022: the infrastructure migration happening now',
-      body: 'ISO 20022 is a new messaging standard replacing older formats (SWIFT\u2019s MT messages) across payment systems globally. SWIFT began its MT-to-MX migration in March 2023, with full cutover expected by November 2025. The key change is structured, data-rich messages instead of free-text fields. Where an MT103 might carry a remittance reference in an unstructured 70-character block, an MX equivalent (pacs.008) uses tagged, machine-readable fields for debtor name, creditor account, purpose codes, and regulatory references. This matters because richer data means better straight-through processing rates, fewer manual repairs when a payment gets stuck, better sanctions and AML screening (because names and addresses are parsed, not guessed from free text), and, critically, the foundation for interoperability between legacy rails and newer ones, including CBDC platforms and tokenized settlement systems. CHAPS migrated to ISO 20022 in June 2023, and the Eurosystem\u2019s TARGET2 went live on the new standard in March 2023. This migration is unglamorous but foundational \u2014 it is the plumbing upgrade that makes many later innovations in this guide technically feasible.',
+      body: `<p>Faster Payments credits the payee near real time, including at weekends. ${FPS_SETTLEMENT} CHAPS settles each payment individually. <a href="${FPS_SOURCE}" target="_blank" rel="noopener">Bank of England settlement models</a></p>`,
+    },
+    {
+      kind: 'text',
+      heading: 'What changed in the ISO 20022 migration',
+      body: `<p>On 22 November 2025, Swift ended MT and ISO 20022 coexistence for cross-border payment instructions between financial institutions. Other message families have their own timelines. Swift offers contingency conversion for certain payment instructions.</p>
+<p>A pacs.008 carries structured debtor, creditor and payment information. A bank can validate those fields and match its records more reliably when the originating bank supplies good data. The messaging standard does not set the settlement date.</p>
+<p><a href="https://www.swift.com/standards/iso-20022/iso-20022-faqs/mt-iso-20022-conversion" target="_blank" rel="noopener">Swift’s migration and contingency guidance</a></p>`,
     },
     {
       kind: 'text',
       heading: 'CLS and FX settlement risk',
-      body: 'CLS (Continuous Linked Settlement) exists to solve one specific problem: FX settlement risk, also called Herstatt risk after Bankhaus Herstatt\u2019s 1974 failure. When two currencies are exchanged, there is a window where one leg has settled but the other hasn\u2019t, meaning you have paid out your currency but haven\u2019t received the other side. If your counterparty fails during that window, you lose the full principal amount, not just the market movement. CLS eliminates this by settling both legs simultaneously using a payment-versus-payment (PvP) mechanism. It settles roughly $6 trillion in FX transactions daily across 18 currencies. Despite its scale, CLS only covers a subset of global FX volume. Many emerging-market currencies are not included, and those transactions still carry settlement risk. This is relevant context for the Tokenization and Settlement topics, which cover how DLT-based proposals attempt to solve the same problem through atomic settlement on shared ledgers.',
+      body: `<p>A bank sells sterling for dollars. If it pays away sterling before receiving dollars, it has the full principal at risk. For eligible trades, CLS links the two currency legs through payment versus payment. Net funding reduces how much cash participants need to provide.</p>
+<p><a data-topic="settlement" href="/topic/settlement#cls-and-fx-settlement">Follow the two currency legs in Settlement</a> · <a href="${CLS_SOURCE}" target="_blank" rel="noopener">CLSSettlement</a></p>`,
     },
     {
       kind: 'text',

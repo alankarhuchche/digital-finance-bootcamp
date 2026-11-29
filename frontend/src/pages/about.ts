@@ -31,7 +31,7 @@ export function renderAboutPage(
 
       <section class="about-section">
         <h2 class="block-heading">Data snapshot</h2>
-        <p class="prose">Content accurate as of <strong>June 2026</strong>. Market data, regulatory milestones and project statuses carry individual "as of" dates. Intended for quarterly refresh.</p>
+        <p class="prose">The original snapshot was published in June 2026. Topics are revised individually. Use the date next to a figure, ruling or pilot result to see which period it describes. The update line on a topic records the most recent editorial change.</p>
       </section>
 
       <section class="about-section">

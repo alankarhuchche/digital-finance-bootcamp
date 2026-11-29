@@ -22,3 +22,6 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Derived from topic headings by predev and prebuild
+/src/generated/

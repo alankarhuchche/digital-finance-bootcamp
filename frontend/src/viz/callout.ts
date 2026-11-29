@@ -1,6 +1,6 @@
 import type { CalloutSpec, CalloutTone } from '../types';
 import { buildCalloutText, copyAndToast } from '../utils/share';
-import { enhanceTerms, bindTermPopovers } from './termHelp';
+import { enhanceTerms } from './termHelp';
 
 const TONE_COLORS: Record<CalloutTone, string> = {
   insight: '#E8A33D',
@@ -23,5 +23,4 @@ export function renderCallout(container: HTMLElement, spec: CalloutSpec, topicUr
   container.querySelector<HTMLElement>('.copy-inline-btn')!.addEventListener('click', () => {
     copyAndToast(buildCalloutText(spec.body, topicUrl), 'insight');
   });
-  bindTermPopovers(container);
 }

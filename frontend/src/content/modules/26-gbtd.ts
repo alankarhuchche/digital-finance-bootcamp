@@ -1,6 +1,6 @@
 import type { ModuleContent, ContentBlock } from '../types';
 import type { ChapterSpec, SourceLink } from '../../types';
-import { GBTD_HOOK, GBTD_SCENE, GBTD_USE_CASES } from '../../data/gbtdStory';
+import { GBTD_HOOK, GBTD_SCENE, GBTD_USE_CASES } from '../../data/gbtdStory.ts';
 
 // Nine chapters: the problem, two layers of why, the mechanism, a hands-on example,
 // other uses, the evidence, the limits and a check. Facts as reported at 12 Nov 2026.
@@ -117,7 +117,7 @@ const content: ModuleContent = {
           { tone: 'pilot', status: 'Piloted · Sep 2026', title: 'Payments that wait for a condition',
             body: 'Hold money until the goods arrive or the remortgage completes, even when the two people bank in different places.', who: 'UK Finance' },
           { tone: 'pilot', status: 'First trades · 2026', title: 'Cash that sits where assets sit',
-            body: 'The government plans its first digital gilt, DIGIT, by early 2027, and in January 2026 Lloyds used tokenised deposits to buy a tokenised gilt. Bonds on new ledgers need cash on the same ledgers so both sides settle together.', who: 'HM Treasury · Lloyds' },
+            body: 'The government plans its first digital gilt, DIGIT, by early 2027, and in January 2026 Lloyds used tokenised deposits to buy a tokenised gilt. A deposit token can pay for a bond on the same platform. A linked cash system is another way to coordinate delivery and payment.', who: 'HM Treasury · Lloyds' },
           { tone: 'idea', status: 'Stated policy', title: 'Keeping digital money linked to lending',
             body: 'Deposits fund most UK lending, and the Bank wants new digital money to stay linked to it. Its own analysis shows how much could leave banks if new digital money grew unchecked.', who: 'Bank of England' },
         ],

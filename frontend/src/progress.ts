@@ -36,6 +36,7 @@ export function toggleComplete(moduleId: string): boolean {
   return willBeComplete;
 }
 
-export function completedCount(): number {
-  return readSet().size;
+export function completedCount(topics: ReadonlyArray<{ id: string }>): number {
+  const done = readSet();
+  return topics.filter(topic => done.has(topic.id)).length;
 }
