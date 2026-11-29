@@ -17,12 +17,12 @@ export function renderQuiz(container: HTMLElement, spec: QuizSpec): void {
         <div class="quiz-options">
           ${q.options.map((opt, i) => `<button class="quiz-option" data-idx="${i}">${opt}</button>`).join('')}
         </div>
-        <div class="quiz-feedback" id="quizFeedback"></div>
+        <div class="quiz-feedback" aria-live="polite"></div>
       </div>
     `;
 
     answered = false;
-    const feedbackEl = container.querySelector<HTMLElement>('#quizFeedback')!;
+    const feedbackEl = container.querySelector<HTMLElement>('.quiz-feedback')!;
 
     container.querySelectorAll<HTMLElement>('.quiz-option').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -45,12 +45,12 @@ export function renderQuiz(container: HTMLElement, spec: QuizSpec): void {
             <p>${q.explanation}</p>
           </div>
           ${currentIdx < spec.questions.length - 1
-            ? '<button class="quiz-next" id="quizNext">Next →</button>'
-            : '<button class="quiz-next" id="quizNext">See results</button>'
+            ? '<button class="quiz-next">Next →</button>'
+            : '<button class="quiz-next">See results</button>'
           }
         `;
 
-        container.querySelector<HTMLElement>('#quizNext')!.addEventListener('click', () => {
+        container.querySelector<HTMLElement>('.quiz-next')!.addEventListener('click', () => {
           currentIdx++;
           if (currentIdx < spec.questions.length) {
             renderQuestion();
@@ -75,11 +75,11 @@ export function renderQuiz(container: HTMLElement, spec: QuizSpec): void {
           <span class="quiz-score-total">/ ${spec.questions.length}</span>
         </div>
         <p class="quiz-score-msg">${msg}</p>
-        <button class="quiz-retry" id="quizRetry">Try again</button>
+        <button class="quiz-retry">Try again</button>
       </div>
     `;
 
-    container.querySelector<HTMLElement>('#quizRetry')!.addEventListener('click', () => {
+    container.querySelector<HTMLElement>('.quiz-retry')!.addEventListener('click', () => {
       currentIdx = 0;
       score = 0;
       renderQuestion();

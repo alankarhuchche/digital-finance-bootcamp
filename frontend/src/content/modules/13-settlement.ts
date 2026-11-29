@@ -10,12 +10,13 @@ const content: ModuleContent = {
   blocks: [
     {
       kind: 'text',
-      body: "The payments topic listed finality as one of the five friction points in today’s payment rails. The blockchain topic flagged that many blockchains have probabilistic, not instant, finality. This topic is where those two threads meet, in the genuinely hard problem of settling a trade’s two legs (the asset, and the cash paying for it) at the same instant.",
+      body: "A buyer owes cash and a seller owes a bond. Either can lose the full value if they deliver first and the other side fails. The settlement arrangement determines when each obligation is discharged and which records prove it.",
     },
     {
       kind: 'text',
       heading: 'T+1 and why it matters',
-      body: "In May 2024, US equities moved from T+2 to T+1 settlement, the biggest settlement acceleration in decades. This matters for three reasons. First, it cuts counterparty exposure by roughly half, because the window during which one side could default shrank from two business days to one. Second, it frees up billions in margin requirements, because the collateral that brokers and clearing members must post against unsettled trades drops in proportion to settlement duration. Third, it compresses the window for FX settlement. Non-US investors buying American stocks now have less time to convert their home currency to dollars before settlement, which has created real operational strain for Asian and European market participants. But T+1 is still not instant. Crypto settles in minutes, and the gap between T+1 and T+0 (real-time gross settlement) is exactly where tokenized securities and atomic settlement fit. The question is not whether settlement will continue to accelerate, but whether the next step is T+0 on existing rails or a move to an entirely different ledger-based architecture.",
+      body: `<p>On 28 May 2024, the US shortened the standard settlement cycle for most broker-dealer securities trades from two business days to one. A Monday equity trade normally settles on Tuesday if both are business days. The shorter window gives counterparties less time to default and leaves overseas buyers less time to arrange dollars. The change in actual exposure and margin depends on the portfolio.</p>
+<p>T+0 means settlement on the trade date. A system can still settle in batches on that date. <a href="https://www.dtcc.com/initiatives/accelerated-settlement/US-T1" target="_blank" rel="noopener">DTCC on the US move to T+1</a></p>`,
     },
     {
       kind: 'text',
@@ -40,11 +41,12 @@ const content: ModuleContent = {
     {
       kind: 'text',
       heading: 'Netting vs gross settlement',
-      body: "Gross settlement (RTGS) settles each transaction individually in real time. It is the safest approach, since once a payment is processed it is final and irrevocable, but it is also capital-intensive, because you need full liquidity for every single payment at the moment it is made. Netting takes the opposite approach. It aggregates many transactions between participants and settles only the net difference. If Bank A owes Bank B $100M and Bank B owes Bank A $80M, netting settles a single $20M transfer instead of two gross payments. This is far more capital-efficient but introduces delay and counterparty risk during the netting window. Until final settlement, every participant is exposed to every other participant defaulting. Most wholesale systems use a hybrid: netting during the day, with final gross settlement at end-of-day or at specific cutoff times. Fedwire in the US is pure RTGS, while the CHIPS system nets throughout the day and settles gross at close. Crypto generally settles gross, with every transaction individually final on-chain, which is one reason DeFi is so capital-hungry. There is no netting layer to reduce the liquidity each participant must hold.",
+      body: `<p>Bank A owes Bank B £100 million. Bank B owes Bank A £80 million. Gross settlement records the two obligations separately. Under an agreed bilateral netting arrangement, A can settle a single net obligation of £20 million. That reduces the cash A and B need to exchange.</p>
+<p>Timing is a separate choice. In real-time gross settlement, individual payments settle as they are processed. A deferred net system can settle at set intervals. Until final settlement, the rulebook, collateral and any prefunding determine who bears the outstanding risk.</p>`,
     },
     {
       kind: 'flow',
-      heading: 'The fix: atomic settlement',
+      heading: 'Atomic settlement on one ledger',
       data: {
         viewBox: '0 0 320 150',
         boxes: [
@@ -74,15 +76,42 @@ const content: ModuleContent = {
     {
       kind: 'case',
       anchor: 'bond-settlement',
-      heading: 'A bond ready for delivery',
+      heading: 'Settle a £100,000 bond trade',
       data: {
-        title: "A bond trade across two records",
-        dateRange: "Illustrative trade",
-        whatHappened: "A seller can deliver a bond on a securities platform. The buyer pays in central bank money through a linked cash system. The settlement arrangement makes final delivery conditional on payment. A reservation tells operations that funds are set aside. The cash system still has to confirm the final transfer.",
-        whyItMatters: "Operations needs both final records under the same trade reference, including the cash amount, currency and bond quantity. An accepted instruction alone cannot show that the seller has been paid.",
+        title: 'Trade BOND-104',
+        dateRange: 'Worked example · illustrative records',
+        whatHappened: 'The seller has reserved 100 bond units. The buyer owes £100,000 in central bank money through a linked payment system. Both instructions carry trade reference BOND-104. Your first message says the cash instruction was accepted. The cash system has yet to report a final posting.',
+        whyItMatters: 'The two systems control final transfer under their settlement rules. Operations tracks the bond and cash separately and reconciles them to BOND-104. An accepted instruction, a reserved position and a final posting each support a different decision.',
         source: 'BIS Project Helvetia, phase I (design reference)',
         sourceUrl: HELVETIA_SOURCE,
-        verifiedAsOf: 'Design reference published December 2020',
+        verifiedAsOf: '28 November 2026',
+      },
+    },
+    {
+      kind: 'quiz',
+      anchor: 'bond-decisions',
+      heading: 'What would you do on the settlement desk?',
+      data: {
+        questions: [
+          {
+            question: 'The 100 units are reserved. Cash shows “accepted”. What status do you record?',
+            options: ['Both legs final', 'Bond reserved and cash pending', 'Cash rejected and bond available'],
+            correctIndex: 1,
+            explanation: 'Acceptance confirms receipt of the instruction. Keep the bond reservation under the arrangement’s rules and let the linked mechanism control final delivery.',
+          },
+          {
+            question: 'The cash confirmation misses its deadline. What do you do next?',
+            options: ['Send another £100,000 payment under a new reference', 'Release the bond and close the trade', 'Record the outcome as unknown and query both systems using BOND-104'],
+            correctIndex: 2,
+            explanation: 'A reply can go missing after a posting. Check the authoritative status of both legs under the original reference. Apply the rulebook’s recovery or expiry procedure. Escalate a one-sided final posting as an exception.',
+          },
+          {
+            question: 'Both systems now report final settlement. What lets you close BOND-104?',
+            options: ['Match the 100 units and change of owner to the final £100,000 payment and parties, then record completion once', 'Use whichever confirmation arrived first', 'Create another cash posting to match the second confirmation'],
+            correctIndex: 0,
+            explanation: 'Match the reference, parties, bond quantity, cash amount and currency on both final records. Keep the evidence together. A repeated confirmation must leave the accounting result unchanged.',
+          },
+        ],
       },
     },
     {
@@ -102,23 +131,23 @@ const content: ModuleContent = {
             question: 'Why did the US move to T+1 settlement for equities in May 2024?',
             options: [
               'To allow high-frequency traders to execute more transactions per day',
-              'To reduce counterparty exposure by roughly half and free up billions in margin requirements, though it also compressed the FX settlement window for non-US investors',
+              'To shorten the window of exposure on unsettled trades, while giving overseas investors less time to arrange dollars',
               'To comply with European MiFID II regulations requiring same-day settlement',
               'To eliminate the need for central counterparties in equity markets',
             ],
             correctIndex: 1,
-            explanation: 'T+1 cuts counterparty exposure roughly in half and frees up margin capital, but it also compresses the time non-US investors have to convert currency before settlement.',
+            explanation: 'T+1 shortens the standard interval by one business day. The change in actual exposure or margin depends on the portfolio.',
           },
           {
             question: 'What is the key difference between netting and gross settlement?',
             options: [
               'Netting is used only for crypto while gross settlement is used only for fiat',
-              'Gross settlement processes each transaction individually in real time (safe but capital-intensive), while netting aggregates transactions and settles only the net difference (capital-efficient but introduces delay and counterparty risk)',
+              'Gross settlement settles individual obligations. Net settlement offsets eligible obligations and settles the balance',
               'Netting is faster because it uses blockchain technology',
               'Gross settlement requires a central counterparty while netting does not',
             ],
             correctIndex: 1,
-            explanation: 'Gross settlement (RTGS) is safe but requires full liquidity for each payment. Netting is capital-efficient but introduces counterparty risk during the netting window.',
+            explanation: 'Gross and net describe which obligations settle. The system’s timetable and risk controls determine when they become final and how much liquidity is needed.',
           },
           {
             question: 'Why does DeFi not use central counterparties (CCPs)?',
