@@ -49,7 +49,7 @@ test('key facts in the assistant’s context match the page’s facts', () => {
 test('every source is https, dated and checked', () => {
   for (const [id, s] of Object.entries(SOURCES)) {
     assert.match(s.url, /^https:\/\//, id);
-    assert.ok(s.date.length > 2 && /^2026-11-1\d$/.test(s.checked), id);
+    assert.ok(s.date.length > 2 && /^\d{4}-\d{2}-\d{2}$/.test(s.checked) && new Date(s.checked).toISOString().slice(0, 10) === s.checked, id);
   }
 });
 

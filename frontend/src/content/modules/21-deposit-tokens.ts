@@ -10,7 +10,7 @@ const content: ModuleContent = {
     {
       kind: 'text',
       heading: 'The core thesis',
-      body: `Deposit tokens are the banking system's answer to a specific threat. If securities, trade finance and payments move onto blockchain-based rails, the cash leg needs a tokenised form of money. Stablecoins offer one answer. CBDCs offer another. Deposit tokens are the banks' counter-proposal: tokenised commercial bank money that preserves the existing credit-creation model. The stakes are structural. If the cash leg bypasses bank balance sheets, banks lose deposits, and the fractional reserve system that funds most lending starts to erode.`,
+      body: `Deposit tokens are the banking system's answer to a specific threat. If securities, trade finance and payments move onto blockchain-based rails, the cash leg can use tokenised money or a link to an external settlement system. Stablecoins offer one answer. CBDCs offer another. Deposit tokens are the banks' counter-proposal: tokenised commercial bank money that preserves the existing credit-creation model. The stakes are structural. If the cash leg bypasses bank balance sheets, banks lose deposits, and the fractional reserve system that funds most lending starts to erode.`,
     },
     {
       kind: 'callout',

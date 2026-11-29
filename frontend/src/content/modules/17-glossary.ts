@@ -22,7 +22,7 @@ const content: ModuleContent = {
         <p><b>Atomic settlement</b> — settling two legs of a trade (asset and cash) as one indivisible transaction, so either both happen or neither does. <i>Topic 13.</i></p>
         <p><b>Basel III crypto exposure rules</b> — the capital a bank must hold against crypto holdings; punitively high for unbacked assets. <i>Topic 14.</i></p>
         <p><b>BUIDL</b> — BlackRock’s tokenized money market fund, the reference case for tokenized real-world assets. <i>Topic 08.</i></p>
-        <p><b>Cash leg</b> — the payment side of a securities trade. In tokenised settlement, the cash leg must also be tokenised (as a stablecoin, deposit token, or wholesale CBDC) for atomic DvP to work. <i>Topics 13, 21.</i></p>
+        <p><b>Cash leg</b> — the payment side of a securities trade. Cash can settle on the securities ledger or in a separate payment system linked through a DvP arrangement. <i>Topics 13, 21.</i></p>
         <p><b>Canton</b> — a permissioned DLT platform that links Daml smart-contract applications across participants. Designed for sub-transaction privacy, deterministic finality and institutional financial workflows. <i>Topic 04.</i></p>
         <p><b>CASP (Crypto-Asset Service Provider)</b> — MiCA’s license category for exchanges, custodians, and brokers in the EU. <i>Topic 14.</i></p>
         <p><b>CBDC (Central Bank Digital Currency)</b> — a digital, sovereign liability issued directly by a central bank. <i>Topics 02, 07.</i></p>

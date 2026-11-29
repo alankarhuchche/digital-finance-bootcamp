@@ -1,10 +1,11 @@
+import { CLS_SOURCE, HELVETIA_SOURCE } from '../paymentsFacts.ts';
 import type { ModuleContent } from '../types';
 
 const content: ModuleContent = {
   id: 'settlement',
   number: '13',
   title: 'Settlement & infrastructure',
-  summary: 'Wholesale settlement, DvP, atomic settlement.',
+  summary: 'How banks link the two legs of a trade, fund settlement and check the final records.',
   ready: true,
   blocks: [
     {
@@ -19,7 +20,8 @@ const content: ModuleContent = {
     {
       kind: 'text',
       heading: 'CLS and FX settlement',
-      body: "CLS (Continuous Linked Settlement) was created in 2002 specifically to solve Herstatt risk in foreign exchange. CLS settles over $6 trillion in FX transactions daily by netting obligations across 18 currencies and settling both legs simultaneously through central bank accounts. It is the largest settlement system in the world by value. The mechanism is payment-versus-payment (PvP): both currency legs of an FX trade are settled together or not at all, eliminating the timing gap that destroyed Bankhaus Herstatt in 1974. CLS demonstrates that the \"both legs at once\" principle works at enormous scale, but it took a dedicated institution, decades of central bank cooperation, and buy-in from over 70 settlement members to build. That history matters, because the atomic settlement idea at the heart of blockchain-based DvP is not new. What is new is the claim that a shared ledger can deliver the same guarantee without a purpose-built institution in the middle.",
+      body: `<p>A bank buys dollars with sterling. If it sends sterling first and the other bank fails, the full amount paid is at risk. Under <b>payment versus payment (PvP)</b>, CLS settles one currency leg only if the other settles. This removes that principal risk for transactions settled through CLS. Trades settled outside the service need their own arrangements.</p>
+<p>CLS also nets members’ funding requirements. A member must still deliver the right currency by its funding deadline. <a href="${CLS_SOURCE}" target="_blank" rel="noopener">How CLSSettlement works</a></p>`,
     },
     {
       kind: 'flow',
@@ -31,7 +33,7 @@ const content: ModuleContent = {
           { id: 'cash', x: 180, y: 50, w: 130, h: 50, caption: 'CASH LEG', value: 'Settles via bank rails', valueColor: '#E8A33D' },
         ],
         paths: [],
-        caption: "These two legs settle on separate systems, often at different times. If one side delivers and the other fails before it settles, the first party is exposed. This timing gap is called \"Herstatt risk,\" named after a 1974 bank failure that left a counterparty holding a delivered-but-unpaid-for position.",
+        caption: "The securities register records ownership. The cash system records payment. If each side can settle independently, one party can pay or deliver the full principal before receiving what it is owed. A DvP mechanism links those final transfers.",
       },
     },
     {
@@ -58,8 +60,9 @@ const content: ModuleContent = {
     },
     {
       kind: 'text',
-      heading: 'Why this is still mostly unsolved at scale',
-      body: "Atomic settlement requires both legs to live on the same ledger, but today, tokenized securities and the cash paying for them usually sit on different systems, which is exactly the tokenized-deposit-vs-stablecoin-vs-wholesale-CBDC argument from the money and CBDC topics. Whichever asset becomes the standard \"cash leg\" for institutional settlement determines who actually solves this problem first. The RLN and Project Agorá (the global initiatives topic) are direct attempts at exactly this: building the shared-ledger cash leg that tokenized securities settlement needs.",
+      heading: 'Two ways to link delivery and payment',
+      body: `<p>On one ledger, a single transaction can deliver a bond and transfer the cash together. Across two systems, delivery versus payment (DvP) needs a mechanism that makes final delivery conditional on final payment. Sending two instructions close together leaves the trade exposed if only one settles.</p>
+<p>In Project Helvetia phase I, the BIS, the Swiss National Bank and SIX tested two designs. One used wholesale central bank digital currency on a DLT platform. The other linked the securities platform to the existing central bank payment system. These were proofs of concept. An operator implementing either design needs clear finality rules, funding arrangements and a way to resolve an uncertain outcome. <a href="${HELVETIA_SOURCE}" target="_blank" rel="noopener">BIS, Project Helvetia phase I</a></p>`,
     },
     {
       kind: 'text',
@@ -68,14 +71,15 @@ const content: ModuleContent = {
     },
     {
       kind: 'case',
-      heading: 'End-to-end: buying a tokenized bond with a stablecoin',
+      heading: 'A bond ready for delivery',
       data: {
-        title: 'What actually happens in a tokenized DvP trade',
-        dateRange: 'Hypothetical based on current infrastructure (2026)',
-        whatHappened: "A fund manager wants to buy $10M of BlackRock’s BUIDL tokenized Treasury fund using USDC. Step 1: The fund is onboarded and KYC’d with both the BUIDL issuer (Securitize) and a USDC on-ramp. Step 2: $10M USDC is minted or acquired. Step 3: On Ethereum, a smart contract executes the swap. $10M USDC transfers to the BUIDL contract, and BUIDL tokens transfer to the fund’s wallet, atomically. Step 4: The fund now holds a tokenized position that accrues Treasury yield and can be redeemed or transferred 24/7. Total time from initiation to settlement: minutes, not the T+1 or T+2 of traditional bond settlement.",
-        whyItMatters: "This is the atomic DvP promise in practice: both legs on the same ledger (Ethereum), settled in one transaction, with no clearinghouse, no DTCC, and no Herstatt risk. The catch is that both the security and the cash must be tokenized and on the same chain. The moment either leg lives on a different system, you are back to the two-leg problem this topic started with.",
-        source: 'Based on BlackRock BUIDL / Securitize operational model',
-        verifiedAsOf: 'June 2026',
+        title: "A bond trade across two records",
+        dateRange: "Illustrative trade",
+        whatHappened: "A seller can deliver a bond on a securities platform. The buyer pays in central bank money through a linked cash system. The settlement arrangement makes final delivery conditional on payment. A reservation tells operations that funds are set aside. The cash system still has to confirm the final transfer.",
+        whyItMatters: "Operations needs both final records under the same trade reference, including the cash amount, currency and bond quantity. An accepted instruction alone cannot show that the seller has been paid.",
+        source: 'BIS Project Helvetia, phase I (design reference)',
+        sourceUrl: HELVETIA_SOURCE,
+        verifiedAsOf: 'Design reference published December 2020',
       },
     },
     {
@@ -83,7 +87,7 @@ const content: ModuleContent = {
       heading: 'Where banks get this wrong',
       data: {
         tone: 'reality',
-        body: `Teams new to tokenised settlement tend to evaluate atomic DvP on speed alone: minutes instead of T+1. That's the easy part. The hard part is what happens when one leg lives on a different ledger from the other. You're back to bridge risk and a reconciliation problem, just with extra steps. Before greenlighting a pilot, ask where the cash leg actually settles and who is liable if the bridge fails mid-transaction. If nobody has a clean answer, the project isn't ready for production volume.`,
+        body: "Before approving a settlement design, ask who can commit each leg, which record proves finality and who resolves a missing confirmation. A short settlement time gives operations little help if the two records disagree.",
       },
     },
     {

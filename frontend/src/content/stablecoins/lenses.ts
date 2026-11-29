@@ -105,7 +105,7 @@ export const LENS: Record<Economy, Record<Perspective, LensCell>> = {
   uk: {
     holder: {
       gains: [
-        { text: 'Little gain for ordinary sterling payments: Faster Payments already settles in seconds, 24/7.', basis: 'measured', sources: ['fsb2026'] },
+        { text: 'UK Faster Payments already credits recipients near real time, including at weekends. Interbank net settlement follows a business-day cycle.', basis: 'measured', sources: ['boePayments'] },
         { text: 'Dollar exposure and crypto-market access for those who want them.', basis: 'mechanism', sources: ['defillama'] },
       ],
       costs: [

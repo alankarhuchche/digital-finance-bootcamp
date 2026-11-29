@@ -24,6 +24,7 @@ const C17 = '2026-11-17';
 const C18 = '2026-11-18';
 
 export const SOURCES = {
+  boePayments: { publisher: 'Bank of England', title: 'Payment and settlement', date: '23 Jul 2026', url: 'https://www.bankofengland.co.uk/payments/payment-settlement', kind: 'central-bank', checked: '2026-11-28' },
   // ── UK rules ──
   boePs: { publisher: 'Bank of England', title: 'Policy statement and draft rules: sterling-denominated systemic stablecoins', date: '22 Jun 2026', url: 'https://www.bankofengland.co.uk/paper/2026/ps/sterling-denominated-systemic-stablecoin', kind: 'central-bank', checked: C17, note: 'REG-05–09' },
   boeNews: { publisher: 'Bank of England', title: 'Bank launches policy statement and draft rules on systemic stablecoins', date: '22 Jun 2026', url: 'https://www.bankofengland.co.uk/news/2026/june/boe-launches-policy-statement-and-draft-rules-on-regulating-systemic-stablecoins', kind: 'central-bank', checked: C17, note: 'REG-06–07' },

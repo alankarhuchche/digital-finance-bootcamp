@@ -1050,9 +1050,9 @@ svg.world-map { width: 100%; height: auto; display: block; }
 
 /* ============ Case study ============ */
 .case-card { background: var(--ink2); border: 1px solid var(--grid); border-radius: 4px; padding: 18px; }
-.case-header { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 12px; }
+.case-header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 12px; }
 .case-header h3 { font-family: 'Space Grotesk', sans-serif; font-size: 17px; margin: 0; }
-.case-date { font-family: 'IBM Plex Mono', monospace; font-size: 11px; color: var(--coral); white-space: nowrap; }
+.case-date { font-family: 'IBM Plex Mono', monospace; font-size: 11px; color: var(--coral); overflow-wrap: anywhere; }
 .case-section { margin-bottom: 10px; }
 .case-section p { font-size: 13px; color: var(--text); line-height: 1.6; margin: 4px 0 0; }
 .case-footer {
@@ -1061,10 +1061,8 @@ svg.world-map { width: 100%; height: auto; display: block; }
   border-top: 1px solid var(--grid); padding-top: 10px; margin-top: 8px; flex-wrap: wrap;
 }
 .case-footer a { color: #7AA7D9; }
-.case-body { max-height: 0; overflow: hidden; transition: max-height 0.35s ease; }
-.case-open .case-body { }
-.case-toggle { display: inline-block; font-size: 11px; margin-left: 4px; transition: transform 0.2s ease; }
-.case-open .case-toggle { transform: rotate(90deg); }
+.case-section summary.tag { display: list-item; width: fit-content; cursor: pointer; }
+.case-section summary:focus-visible { outline: 2px solid var(--amber); outline-offset: 3px; }
 .case-card.anim-stagger { opacity: 0; transform: translateY(12px); }
 .case-card.entered { opacity: 1; transform: translateY(0); }
 

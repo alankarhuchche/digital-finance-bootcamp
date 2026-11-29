@@ -1,3 +1,4 @@
+import { FPS_SETTLEMENT } from '../content/paymentsFacts.ts';
 export type FinalityCategory = 'traditional' | 'real-time' | 'tokenised' | 'market-infrastructure';
 
 export interface FinalityStage {
@@ -82,27 +83,27 @@ export const FINALITY_RAILS: FinalityRail[] = [
     id: 'faster-payments',
     name: 'Faster Payment / RTP',
     category: 'real-time',
-    summary: 'Near-instant from the customer’s perspective. Interbank settlement may be deferred, creating a gap between credit and finality.',
+    summary: "A UK Faster Payment credits the recipient near real time. Settlement between banks follows the business-day RTGS cycle.",
     customerExperience: {
       label: 'Customer experience',
-      timeLabel: 'Under 2 seconds',
+      timeLabel: 'Usually seconds',
       relativeOrder: 3,
       confidence: 'high',
       explanation: 'The payee’s bank credits the account almost immediately. The customer sees the money as available.',
     },
     technicalConfirmation: {
       label: 'Technical confirmation',
-      timeLabel: 'Under 2 seconds',
+      timeLabel: 'On scheme acceptance',
       relativeOrder: 5,
       confidence: 'high',
       explanation: 'The scheme operator confirms the payment to both banks. The payee’s bank has committed to credit.',
     },
     legalFinality: {
       label: 'Legal finality',
-      timeLabel: 'Typically irrevocable once credited',
-      relativeOrder: 10,
+      timeLabel: 'Interbank settlement at the RTGS cycle',
+      relativeOrder: 35,
       confidence: 'medium',
-      explanation: 'Once credited, the payment is generally irrevocable — no chargeback mechanism exists. However, interbank settlement is deferred, so the payee’s bank carries settlement risk until net positions clear.',
+      explanation: FPS_SETTLEMENT,
     },
     liquidityAvailability: {
       label: 'Liquidity availability',
@@ -116,12 +117,12 @@ export const FINALITY_RAILS: FinalityRail[] = [
       timeLabel: 'Same day (scheme-dependent)',
       relativeOrder: 40,
       confidence: 'medium',
-      explanation: 'UK FPS settles interbank positions via three deferred net settlement cycles per day through the Bank of England. Reconciliation follows each cycle.',
+      explanation: `${FPS_SETTLEMENT} Banks reconcile scheme reports and settlement entries for each cycle.`,
     },
     assumptionNote: 'Timings based on UK Faster Payments. India UPI, Brazil Pix and US FedNow have different interbank settlement mechanics.',
-    keyLesson: 'The customer sees instant funds. The receiving bank carries settlement risk until interbank netting completes — typically hours, not seconds.',
-    whyItMatters: "Near-instant credit does not mean the receiving bank has settled. It has fronted the funds and carries interbank risk until net positions clear -- typically hours later.",
-    gapLabel: "Gap: hours (interbank)",
+    keyLesson: "Customer funds can be available through a weekend. Interbank positions settle in the next applicable business-day cycle.",
+    whyItMatters: "A customer credit is enough for the payee to spend. A bank needs the scheme reports and its RTGS settlement entry to reconcile its position.",
+    gapLabel: "Until a business-day settlement cycle",
   },
   {
     id: 'chaps',
@@ -397,7 +398,7 @@ export const FINALITY_RAILS: FinalityRail[] = [
     id: 'tokenised-dvp',
     name: 'Tokenised DvP',
     category: 'market-infrastructure',
-    summary: 'Both legs of a trade settle atomically — but only if both the asset and the cash are tokenised on the same ledger.',
+    summary: "This example settles a security and payment atomically in a single ledger transaction.",
     customerExperience: {
       label: 'Customer experience',
       timeLabel: 'Seconds to minutes',
@@ -433,7 +434,7 @@ export const FINALITY_RAILS: FinalityRail[] = [
       confidence: 'medium',
       explanation: 'The blockchain is the authoritative record for the trade. Post-trade reconciliation against internal systems remains, but counterparty reconciliation is eliminated.',
     },
-    assumptionNote: 'Assumes both legs are tokenised on the same ledger. Cross-chain DvP reintroduces bridge risk and breaks atomicity.',
+    assumptionNote: "This example uses two tokens on one ledger. DvP can also link a securities ledger to an external payment system if the two final transfers are conditional on each other.",
     keyLesson: 'Atomic DvP eliminates Herstatt risk by design. But legal finality of the settlement depends on the cash leg — which is the "cash leg problem" at the heart of institutional tokenisation.',
     whyItMatters: "Atomic DvP eliminates counterparty settlement risk by design. Legal finality still depends on the cash leg -- stablecoin, deposit token or wholesale CBDC each bring different certainty.",
     gapLabel: "Gap: atomic on-chain; legal finality varies",

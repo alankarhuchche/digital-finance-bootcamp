@@ -8,18 +8,14 @@ export function renderCaseStudy(container: HTMLElement, spec: CaseStudySpec): vo
         <h3>${spec.title}</h3>
         <span class="case-date">${spec.dateRange}</span>
       </div>
-      <div class="case-section case-expandable" data-section="what">
-        <span class="tag">What happened <span class="case-toggle">▸</span></span>
-        <div class="case-body">
-          <p>${spec.whatHappened}</p>
-        </div>
-      </div>
-      <div class="case-section case-expandable" data-section="why">
-        <span class="tag">Why it matters <span class="case-toggle">▸</span></span>
-        <div class="case-body">
-          <p>${spec.whyItMatters}</p>
-        </div>
-      </div>
+      <details class="case-section" open>
+        <summary class="tag">What happened</summary>
+        <p>${spec.whatHappened}</p>
+      </details>
+      <details class="case-section" open>
+        <summary class="tag">Why it matters</summary>
+        <p>${spec.whyItMatters}</p>
+      </details>
       <div class="case-footer">
         <span class="case-source">
           Source: ${spec.sourceUrl ? `<a href="${spec.sourceUrl}" target="_blank" rel="noopener">${spec.source}</a>` : spec.source}
@@ -28,34 +24,6 @@ export function renderCaseStudy(container: HTMLElement, spec: CaseStudySpec): vo
       </div>
     </div>
   `;
-
-  // Expandable sections
-  container.querySelectorAll<HTMLElement>('.case-expandable').forEach((section) => {
-    const tag = section.querySelector<HTMLElement>('.tag')!;
-    const body = section.querySelector<HTMLElement>('.case-body')!;
-    const toggle = section.querySelector<HTMLElement>('.case-toggle')!;
-
-    tag.style.cursor = 'pointer';
-    tag.addEventListener('click', () => {
-      const isOpen = section.classList.contains('case-open');
-      container.querySelectorAll('.case-expandable').forEach((s) => s.classList.remove('case-open'));
-      if (!isOpen) {
-        section.classList.add('case-open');
-        body.style.maxHeight = `${body.scrollHeight}px`;
-        toggle.textContent = '▾';
-      } else {
-        body.style.maxHeight = '0';
-        toggle.textContent = '▸';
-      }
-    });
-
-    // Start both sections open by default
-    section.classList.add('case-open');
-    requestAnimationFrame(() => {
-      body.style.maxHeight = `${body.scrollHeight}px`;
-      toggle.textContent = '▾';
-    });
-  });
 
   observeEntrance(container, '.case-card');
 }

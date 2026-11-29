@@ -14,9 +14,9 @@ const content: ModuleContent = {
     {
       kind: 'text',
       heading: 'What KYC actually costs',
-      body: `<p>KYC compliance is not a checkbox — it's a major operational cost. A typical <b>customer onboarding check</b> (identity document verification, sanctions screening, PEP checks, proof of address) costs <b>$15–70 per customer</b> for a retail account and <b>$1,500–25,000+</b> for a corporate/institutional client with complex ownership structures.</p>
-<p>Ongoing monitoring costs compound this: transaction monitoring systems, periodic re-verification, suspicious activity reporting (SARs), and the staff to review alerts. The total global AML compliance spend across financial services is estimated at <b>$274 billion per year</b> (LexisNexis Risk Solutions, 2024). For a small crypto exchange seeking a MiCA license, compliance can cost <b>$250K–$1M in the first year alone</b> — a genuine barrier to entry.</p>
-<p>Despite this spend, the estimated global effectiveness rate of AML controls is below 1% — meaning over 99% of illicit financial flows are not intercepted. The system catches paperwork violations more often than actual criminals.</p>`,
+      body: `<p>Opening a retail account may require a document check. A company with several layers of ownership can require staff to trace and verify the people who control it. Ongoing work includes checking refreshed customer information and reviewing transaction alerts.</p>
+<p>In its 2022 study, LexisNexis Risk Solutions estimated <b>$274.1 billion</b> in financial crime compliance costs across the financial institutions in the markets it covered. That estimate covers several activities, including monitoring and investigations. A bank budgeting for onboarding needs its own cost per check, alert volumes and manual review time.</p>
+<p><a href="https://risk.lexisnexis.com/global/-/media/files/financial%20services/infographics/lnrs-global-tcoc-infographic-2022-nxr15749-00-1122-en-us.pdf" target="_blank" rel="noopener">LexisNexis Risk Solutions, 2022 study (PDF)</a></p>`,
     },
     {
       kind: 'matrix',
@@ -65,7 +65,7 @@ const content: ModuleContent = {
       heading: 'Knowledge check',
       data: {
         questions: [
-          { question: 'What is the estimated global annual spend on AML compliance across financial services?', options: ['$27 billion', '$274 billion', '$2.7 trillion', '$27 million'], correctIndex: 1, explanation: 'Global AML compliance costs are estimated at roughly $274 billion per year, yet the effectiveness rate remains below 1%.' },
+          { question: 'What did the $274.1 billion estimate in the 2022 study cover?', options: ['The cost of onboarding a single bank’s customers', 'Financial crime compliance across institutions in the markets studied', 'A direct measure of criminal funds intercepted', 'The cost of identity-document checks worldwide'], correctIndex: 1, explanation: 'The publisher estimated spending across financial crime compliance activities. A bank needs separate operating data to estimate the cost of KYC.' },
           { question: 'What problem does the FATF Travel Rule create for self-custody wallet transfers?', options: ['It makes wallets illegal in most jurisdictions', 'No intermediary exists to attach the required sender/recipient identity data', 'It requires all wallets to be registered with a central authority', 'It bans transfers above $1,000'], correctIndex: 1, explanation: 'Self-custody-to-self-custody transfers have no intermediary to carry the identity information the Travel Rule requires.' },
           { question: 'What does "selective disclosure" mean in decentralized identity?', options: ['Only sharing your identity with selected institutions', 'Proving a specific claim (e.g. "I am over 18") without revealing the underlying data (e.g. your date of birth)', 'Choosing which blockchain to store your identity on', 'Allowing institutions to selectively verify parts of your transaction history'], correctIndex: 1, explanation: 'Selective disclosure lets you prove a claim cryptographically without exposing the raw personal data behind it.' },
         ],
