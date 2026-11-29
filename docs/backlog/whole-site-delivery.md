@@ -1,0 +1,18 @@
+# Whole-site delivery
+
+This is the working record for the 25 November 2026 review of the 25 learning topics, Glossary, homepage, About and Contact. The baseline is `93f293d`. Work is on `feat/site-reference-improvements`. Update this record when a change has been tested so the next session can continue from Git.
+
+| Order | Deliverable | Reader check | Status |
+| --- | --- | --- | --- |
+| 1 | Correct the five teaching points, including repeated claims in shared visuals and quizzes. Repair the case-study layout. | Faster Payments, CBPR+, delivery versus payment, compliance cost and the dated Mango ruling agree with linked original sources. Case dates fit at 375 and 390 pixels. | In progress |
+| 2 | Connect topic search, glossary entries, section links and all four homepage route-map scenarios. Fix shared menu accessibility and progress counting. | Search for CLS, CHAPS or nostro and reach the explanation in two actions. An entry opens directly in a new tab. Progress tops out at 25 of 25. | Queued |
+| 3 | Add a worked delivery-versus-payment case to Settlement & infrastructure and link it from related topics. | A reader can decide what to do while cash is pending, when a reply goes missing and when both final records arrive. | Queued |
+| 4 | Check the whole catalogue, mobile layouts, keyboard navigation, legacy links and existing tests. | Verification results and the release state are recorded here. | Queued |
+
+## Later editorial work
+
+The audit also identified older case studies with named but unlinked sources, uneven review dates, and generic link previews. Review changing claims against their original publications as each topic comes up for revision. Topic-specific social previews can follow as a separate change to the site's HTML responses.
+
+## Resume
+
+Open this file, check `git status` and `git log --oneline`, then resume from the first unfinished row. Frontend checks run from `frontend/` with `npm test` and `npm run build`.
