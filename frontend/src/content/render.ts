@@ -25,7 +25,7 @@ import { renderStatusCards } from '../viz/statusCards';
 import { renderUseCaseAtlas } from '../viz/useCaseAtlas';
 import { renderChatWidget } from '../chat';
 import { buildTopicLink, buildTopicSummaryText, buildLinkedInSnippet, copyAndToast, isPlainClick } from '../utils/share';
-import { enhanceTerms, bindTermPopovers } from '../viz/termHelp';
+import { enhanceTerms } from '../viz/termHelp';
 
 function formatTopicDate(iso: string): string {
   const [y, m, d] = iso.split('-').map(Number);
@@ -141,7 +141,6 @@ export async function renderModule(container: HTMLElement, mod: ModuleContent, s
     });
   });
 
-  bindTermPopovers(container);
   renderChatWidget(container, mod.id, mod.title, mod.blocks, {
     serverContext: mod.chat?.context === 'server',
     suggestions: mod.chat?.suggestions,

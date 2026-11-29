@@ -569,8 +569,10 @@ h2, .block-heading {
 }
 
 /* ============ Term help ============ */
+.term-wrap { position: relative; }
 .term-help {
-  position: relative; cursor: help;
+  cursor: help; font: inherit; line-height: inherit; color: inherit; vertical-align: baseline;
+  padding: 0; background: transparent; border: 0;
   border-bottom: 1px dotted rgba(232,163,61,0.4);
   transition: border-color 0.12s;
 }
@@ -592,7 +594,7 @@ h2, .block-heading {
   display: block; margin-bottom: 6px;
 }
 .term-help__text {
-  font-size: 13px; line-height: 1.6; color: var(--text);
+  display: block; font-size: 13px; line-height: 1.6; color: var(--text);
   margin: 0;
 }
 .term-help__link {

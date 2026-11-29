@@ -1,5 +1,5 @@
 import { PAYMENT_RAILS, type PaymentRail, type RailType } from '../data/rails';
-import { enhanceTerms, bindTermPopovers } from './termHelp';
+import { enhanceTerms } from './termHelp';
 
 const TYPE_COLORS: Record<RailType, string> = {
   'message': '#9FB7CC',
@@ -146,7 +146,6 @@ export function renderRailExplorer(container: HTMLElement): void {
         `;
       }
     }
-    bindTermPopovers(area);
     bindRemoveButtons();
   }
 

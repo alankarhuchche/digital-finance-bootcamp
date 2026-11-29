@@ -7,7 +7,7 @@ This is the working record for the 25 November 2026 review of the 25 learning to
 | 1 | Correct the five teaching points, including repeated claims in shared visuals and quizzes. Repair the case-study layout. | Faster Payments, CBPR+, delivery versus payment, compliance cost and the dated Mango ruling agree with linked original sources. Case dates fit at 375 and 390 pixels. | Verified |
 | 2 | Connect topic search, glossary entries, section links and all four homepage route-map scenarios. Fix shared menu accessibility and progress counting. | Search for CLS, CHAPS or nostro and reach the explanation in two actions. An entry opens directly in a new tab. Progress tops out at 25 of 25. | Verified |
 | 3 | Add a worked delivery-versus-payment case to Settlement & infrastructure and link it from related topics. | A reader can decide what to do while cash is pending, when a reply goes missing and when both final records arrive. | Verified |
-| 4 | Check the whole catalogue, mobile layouts, keyboard navigation, legacy links and existing tests. | Verification results and the release state are recorded here. | Browser and frontend checks passed. Release pending. |
+| 4 | Check the whole catalogue, mobile layouts, keyboard navigation, legacy links and existing tests. | Verification results and the release state are recorded here. | Verified locally. Public release pending. |
 
 ## Checkpoints
 
@@ -21,9 +21,20 @@ This is the working record for the 25 November 2026 review of the 25 learning to
 - Browser checks on the production build covered the 25 learning topics, Glossary, Home, About and Contact at widths of 375, 390 and 1,440 pixels. All 87 page and viewport combinations fit. The 19 case cards per viewport fit, and Chromium reported no uncaught page errors.
 - Exercised the CLS, CHAPS and nostro searches, glossary filters and backlinks, deep links opened in a fresh tab, all four route-map destinations, legacy topic URLs, the three BOND-104 decisions and retry, older saved progress, and keyboard menu open, close and focus restoration. All 64 frontend tests passed. Retain these checks when editing the shared navigation.
 
+- On 29 November, the resumed workspace passed 64 frontend tests and a production frontend build, and Java 21/Maven passed all 12 backend tests. Regenerating the chat context produced the committed file. The browser regression also covers opening an inline definition by keyboard, tabbing to its glossary link, closing with Escape and restoring focus.
+- Release state on 29 November: the implementation is on the local feature branch. Public `main` was still at `93f293d`. There was no open pull request for the site-wide work. The previous payment-walkthrough release was PR 3.
+
 ## Later editorial work
 
-The audit also identified older case studies with named but unlinked sources, uneven review dates, and generic link previews. Review changing claims against their original publications as each topic comes up for revision. Topic-specific social previews can follow as a separate change to the site's HTML responses.
+On 29 November, 13 of the 19 case-study cards named sources without a clickable source URL. The next editorial pass should verify the wording and attach the original dated record. Start with cases where a judgment, sanction, claimed volume or adoption figure can change the conclusion.
+
+| Order | Cases to check | Evidence to use |
+| --- | --- | --- |
+| 1 | Ripple, Binance, Tornado Cash and FTX | Court orders, regulator decisions and dated case status |
+| 2 | Sand Dollar, eNaira, Aadhaar and the two Kinexys cases | Central bank, identity authority and operator reports with dates and metric definitions |
+| 3 | BUIDL, EIB digital bonds, Euler and Ronin | Issuer records, official post-incident reports and dated recovery outcomes |
+
+For each case, record the source link and review date together. Treat topic-specific social link previews as a separate change to the site's HTML responses.
 
 ## Resume
 

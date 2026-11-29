@@ -1,5 +1,5 @@
 import { FINALITY_RAILS, STAGE_KEYS, type FinalityCategory } from '../data/finality';
-import { enhanceTerms, bindTermPopovers } from './termHelp';
+import { enhanceTerms } from './termHelp';
 
 const CAT_COLORS: Record<FinalityCategory, string> = {
   'traditional': '#9FB7CC',
@@ -131,7 +131,6 @@ export function renderFinalityVisualiser(container: HTMLElement): void {
     `;
 
     bindEvents();
-    bindTermPopovers(wrapper);
   }
 
   function bindEvents() {

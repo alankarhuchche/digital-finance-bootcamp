@@ -6,22 +6,8 @@ const sortedDefs = [...TERM_DEFINITIONS]
   .flatMap(d => d.aliases.map(a => ({ alias: a, def: d })))
   .sort((a, b) => b.alias.length - a.alias.length);
 
-let activePopover: HTMLElement | null = null;
-
-function closeActive() {
-  if (activePopover) {
-    activePopover.remove();
-    activePopover = null;
-  }
-}
-
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeActive(); });
-document.addEventListener('click', (e) => {
-  if (activePopover && !(e.target as HTMLElement).closest('.term-help')) closeActive();
-});
-
 /**
- * Wraps the first occurrence of each known term alias in a .term-help span.
+ * Wraps the first occurrence of each known term alias in a definition button.
  *
  * Safe design: splits the input into text segments and HTML-tag segments,
  * then finds all matches in the *original* text segments using range tracking.
@@ -37,15 +23,15 @@ export function enhanceTerms(rawInput: string): string {
   // One enhancement per term across the whole call (consistent with previous behaviour).
   const seenTerms = new Set<string>();
 
-  let inLink = false;
+  let interactiveDepth = 0;
   const processed = segments.map(seg => {
     if (seg === '') return seg;
     if (seg.startsWith('<')) {
-      if (/^<a(?:\s|>)/i.test(seg)) inLink = true;
-      if (/^<\/a\s*>/i.test(seg)) inLink = false;
+      if (/^<(a|button|summary)(?:\s|>)/i.test(seg)) interactiveDepth++;
+      if (/^<\/(a|button|summary)\s*>/i.test(seg)) interactiveDepth--;
       return seg;
     }
-    if (inLink) return seg;
+    if (interactiveDepth > 0) return seg;
 
     // Find all non-overlapping term matches within this text segment.
     // Positions refer to the original segment, not any generated HTML.
@@ -94,10 +80,10 @@ export function enhanceTerms(rawInput: string): string {
       const glossaryAttr = path ? ` data-glossary="${escAttr(path)}"` : '';
 
       parts.push(
-        `<span class="term-help" tabindex="0" role="button"` +
-        ` aria-label="${escAttr(matchText)}: ${escAttr(def.simple.substring(0, 80))}"` +
+        `<span class="term-wrap"><button type="button" class="term-help" aria-expanded="false"` +
+        ` aria-label="Define ${escAttr(matchText)}"` +
         ` data-term="${escAttr(def.term)}"${fullFormAttr}${glossaryAttr}` +
-        ` data-simple="${escAttr(def.simple)}">${matchText}</span>`
+        ` data-simple="${escAttr(def.simple)}">${matchText}</button></span>`
       );
       pos = end;
     }
@@ -109,48 +95,64 @@ export function enhanceTerms(rawInput: string): string {
   return processed.join('');
 }
 
-export function bindTermPopovers(container: HTMLElement): void {
-  container.querySelectorAll<HTMLElement>('.term-help').forEach(trigger => {
-    const handler = () => {
-      closeActive();
+let open: { button: HTMLButtonElement; panel: HTMLElement } | null = null;
 
-      const simple = trigger.dataset.simple ?? '';
-      const full = trigger.dataset.full;
-      const path = trigger.dataset.glossary;
-      const term = trigger.dataset.term ?? '';
-
-      const pop = document.createElement('div');
-      pop.className = 'term-help__popover';
-      pop.setAttribute('role', 'tooltip');
-      pop.innerHTML = `
-        ${full ? `<span class="term-help__full">${term} — ${full}</span>` : `<span class="term-help__full">${term}</span>`}
-        <p class="term-help__text">${simple}</p>
-        ${path ? `<a class="term-help__link" href="${path}">${path.includes('#term-') ? 'View glossary entry' : 'Read the topic'}</a>` : ''}
-      `;
-
-      trigger.appendChild(pop);
-      activePopover = pop;
-
-      // Position check — keep within viewport
-      requestAnimationFrame(() => {
-        const rect = pop.getBoundingClientRect();
-        if (rect.right > window.innerWidth - 8) {
-          pop.style.left = 'auto';
-          pop.style.right = '0';
-        }
-        if (rect.bottom > window.innerHeight - 8) {
-          pop.style.top = 'auto';
-          pop.style.bottom = '100%';
-          pop.style.marginBottom = '6px';
-          pop.style.marginTop = '0';
-        }
-      });
-    };
-
-    trigger.addEventListener('click', e => { if (e.target === trigger) { e.stopPropagation(); handler(); } });
-    trigger.addEventListener('keydown', (e) => { if (e.target === trigger && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.stopPropagation(); handler(); } });
-  });
+function closeDefinition(): void {
+  if (!open) return;
+  open.button.setAttribute('aria-expanded', 'false');
+  open.button.removeAttribute('aria-controls');
+  open.panel.remove();
+  open = null;
 }
+
+// One delegated handler also covers the terms created when a reader switches scenes.
+document.addEventListener('click', event => {
+  const target = event.target;
+  if (!(target instanceof Element) || open?.panel.contains(target)) return;
+  const button = target.closest<HTMLButtonElement>('button.term-help');
+  const alreadyOpen = button && button === open?.button;
+  closeDefinition();
+  if (!button || alreadyOpen) return;
+
+  const { term, full, simple, glossary } = button.dataset;
+  const panel = document.createElement('span');
+  panel.id = 'term-definition-panel';
+  panel.className = 'term-help__popover';
+  panel.setAttribute('role', 'group');
+  panel.setAttribute('aria-label', 'Definition of ' + term);
+  const label = document.createElement('span');
+  label.className = 'term-help__full';
+  label.textContent = full ? `${term} — ${full}` : term ?? '';
+  const definition = document.createElement('span');
+  definition.className = 'term-help__text';
+  definition.textContent = simple ?? '';
+  panel.append(label, definition);
+  if (glossary) {
+    const link = document.createElement('a');
+    link.className = 'term-help__link';
+    link.href = glossary;
+    link.textContent = glossary.includes('#term-') ? 'View glossary entry' : 'Read the topic';
+    panel.append(link);
+  }
+  button.after(panel);
+  button.setAttribute('aria-expanded', 'true');
+  button.setAttribute('aria-controls', panel.id);
+  open = { button, panel };
+  const box = panel.getBoundingClientRect();
+  const left = Math.max(8, Math.min(box.left, innerWidth - box.width - 8));
+  panel.style.left = (left - box.left) + 'px';
+  if (box.bottom > innerHeight - 8 && button.getBoundingClientRect().top > box.height + 8) {
+    panel.style.top = 'auto';
+    panel.style.bottom = '100%';
+    panel.style.margin = '0 0 6px';
+  }
+});
+
+document.addEventListener('keydown', event => {
+  if (event.key !== 'Escape' || !open) return;
+  if (open.panel.contains(document.activeElement)) open.button.focus();
+  closeDefinition();
+});
 
 function escAttr(s: string): string {
   return s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
