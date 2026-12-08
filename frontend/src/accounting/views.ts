@@ -1,0 +1,386 @@
+import {
+  accounts,
+  details,
+  definition,
+  roleClass,
+  bookNames,
+  value,
+  money,
+  normalSide,
+  reporting,
+} from './model.ts';
+import { report, reconcile, movement } from './engine.ts';
+import { drawing } from './art.ts';
+import type { Book, Lesson, State, Event, Item } from './model.ts';
+const human = (k: string) => k.charAt(0).toUpperCase() + k.slice(1);
+export const classLabel = (id: string) =>
+  accounts[id]
+    ? '<span class="la-class ' +
+      roleClass[accounts[id].role] +
+      '">' +
+      human(roleClass[accounts[id].role]) +
+      '</span>'
+    : '<span class="la-class detail">Detail</span>';
+const native = (s: State, id: string) => money(value(s, id), definition(id).currency);
+export function diagram(l: Lesson, b: State, s: State, e?: Event) {
+  const m = movement(b, s, e);
+  const markers = s.history.findLast((step) => step.scene)?.scene ?? l.markers;
+  const nodes = markers
+    .map((node) => {
+      const d = definition(node.ref);
+      const glow = m && (node.id === m.from || node.id === m.to);
+      return (
+        '<div class="la-node' +
+        (glow ? ' active' : '') +
+        '">' +
+        drawing(node.icon, node.ref === 'wallet' && value(s, 'wallet') > 0n) +
+        '<strong>' +
+        node.name +
+        '</strong><span>' +
+        native(s, node.ref) +
+        '</span><small>' +
+        d.name +
+        '</small></div>'
+      );
+    })
+    .join('');
+  const caption = m
+    ? m.label + ' · ' + money(m.amount, definition(m.ref).currency)
+    : e?.journals.length
+      ? 'Accounting entry · no external transfer'
+      : e
+        ? 'No transfer of value at this step'
+        : 'Opening balances';
+  const edge = m
+    ? markers.find((x) => x.id === m.from)?.name + ' → ' + markers.find((x) => x.id === m.to)?.name
+    : 'Ownership and account records';
+  const centre = (id: string) =>
+    ((markers.findIndex((node) => node.id === id) + 0.5) * 100) / markers.length;
+  const transit = m
+    ? '<i aria-hidden="true" class="la-transit" style="--from:' +
+      centre(m.from) +
+      '%;--to:' +
+      centre(m.to) +
+      '%"></i>'
+    : '';
+  return (
+    '<figure class="la-map"><figcaption><span class="la-label">Flow of value</span><span class="la-map-state">' +
+    (e ? e.id : 'Opening') +
+    '</span></figcaption><div class="la-nodes">' +
+    nodes +
+    transit +
+    '</div><div class="la-flow' +
+    (m ? ' moving' : '') +
+    '"><i aria-hidden="true"></i><b>' +
+    caption +
+    '</b><span>' +
+    edge +
+    '</span></div></figure>'
+  );
+}
+function table(head: string[], rows: string[][], caption: string) {
+  return (
+    '<div class="la-table-wrap" tabindex="0" role="region" aria-label="' +
+    caption +
+    '"><table><caption class="la-sr">' +
+    caption +
+    '</caption><thead><tr>' +
+    head.map((c) => '<th scope="col">' + c + '</th>').join('') +
+    '</tr></thead><tbody>' +
+    rows
+      .map(
+        (r) =>
+          '<tr>' +
+          r.map((c, i) => (i ? '<td>' + c + '</td>' : '<th scope="row">' + c + '</th>')).join('') +
+          '</tr>'
+      )
+      .join('') +
+    '</tbody></table></div>'
+  );
+}
+const signed = (n: bigint, id: string) => (n > 0n ? '+' : '') + money(n, definition(id).currency);
+export function journals(e?: Event) {
+  if (!e?.journals.length)
+    return (
+      '<p class="la-empty">' +
+      (e
+        ? 'This step records information. The bank has no new debit or credit to post.'
+        : 'The journal is empty. Step through the transaction to see its first debit and credit.') +
+      '</p>'
+    );
+  return e.journals
+    .map((j) => {
+      const multi = j.lines.some((l) => accounts[l.account].currency === 'USD');
+      const lineName = (id: string, side: string, amount: bigint) => {
+        const a = accounts[id],
+          nativeSign = side === normalSide(roleClass[a.role]) ? 1n : -1n;
+        const allocation = e.changes.find(
+          (d) => details[d.record].control === id && d.amount === nativeSign * amount
+        );
+        return (
+          a.name +
+          (allocation
+            ? '<small class="la-allocation">' + details[allocation.record].name + '</small>'
+            : '')
+        );
+      };
+      const rows = j.lines.map((l) => [
+        lineName(l.account, l.side, l.amount),
+        classLabel(l.account),
+        l.side === 'Dr' ? money(l.amount, accounts[l.account].currency) : '—',
+        l.side === 'Cr' ? money(l.amount, accounts[l.account].currency) : '—',
+        ...(multi ? [l.side + ' ' + money(reporting(l.amount, accounts[l.account].currency))] : []),
+      ]);
+      return (
+        '<h4>' +
+        bookNames[j.book] +
+        ' · General ledger</h4>' +
+        table(
+          ['Account', 'Class', 'Debit', 'Credit', ...(multi ? ['Booked GBP'] : [])],
+          rows,
+          'Journal for ' + bookNames[j.book]
+        )
+      );
+    })
+    .join('');
+}
+export function balances(b: State, s: State, book: Book) {
+  const ids = Object.keys(s.gl).filter((id) => accounts[id].book === book);
+  const rows = (keys: string[]) =>
+    keys.map((id) => [
+      definition(id).name,
+      classLabel(id),
+      native(b, id),
+      signed(value(s, id) - value(b, id), id),
+      native(s, id),
+    ]);
+  const dimensions = ['Account', 'Class', 'Before', 'Change', 'After'];
+  const memos = Object.keys(s.records).filter(
+    (id) => !details[id].control || accounts[details[id].control!].book === book
+  );
+  return (
+    table(dimensions, rows(ids), 'General ledger positions') +
+    (memos.length
+      ? '<h4>Customer and evidence records</h4><p class="la-hint">These records explain ownership or report a balance. They are excluded from the GL totals.</p>' +
+        table(dimensions, rows(memos), 'Supporting records')
+      : '')
+  );
+}
+export function tAccount(s: State, l: Lesson, id: string) {
+  const meta = accounts[id];
+  if (!meta) return '';
+  const side = normalSide(roleClass[meta.role]);
+  const items: { name: string; side: string; amount: bigint }[] = [];
+  if (l.opening.gl[id]) items.push({ name: 'Opening', side, amount: l.opening.gl[id] });
+  for (const e of s.history)
+    for (const j of e.journals)
+      for (const line of j.lines)
+        if (line.account === id) items.push({ name: e.title, side: line.side, amount: line.amount });
+  return (
+    '<div class="la-t">' +
+    ['Dr', 'Cr']
+      .map(
+        (d) =>
+          '<div><b>' +
+          (d === 'Dr' ? 'Debit · left' : 'Credit · right') +
+          '</b>' +
+          (items
+            .filter((i) => i.side === d)
+            .map((i) => '<p>' + i.name + ' <strong>' + money(i.amount, meta.currency) + '</strong></p>')
+            .join('') || '<p>—</p>') +
+          '</div>'
+      )
+      .join('') +
+    '</div><p class="la-hint">Closing ' +
+    money(s.gl[id], meta.currency) +
+    (s.gl[id] ? ' ' + side : '') +
+    '</p>'
+  );
+}
+export function financials(b: State, s: State, book: Book) {
+  const x = report(b, book),
+    y = report(s, book);
+  const data: [string, bigint, bigint, string][] = [
+    ['Assets', x.asset, y.asset, 'asset'],
+    ['Liabilities', x.liability, y.liability, 'liability'],
+    ['Equity including current profit', x.closingEquity, y.closingEquity, 'equity'],
+    ['Income', x.income, y.income, 'income'],
+    ['Expenses', x.expense, y.expense, 'expense'],
+    ['Period profit', x.profit, y.profit, 'equity'],
+  ];
+  const rows = data.map(([name, before, after, cls]) => [
+    '<span class="la-class ' + cls + '">' + name + '</span>',
+    money(before),
+    money(after),
+    money(after - before),
+  ]);
+  const banks = [...new Set(Object.keys(s.gl).map((id) => accounts[id].book))];
+  const comparison =
+    banks.length > 1
+      ? '<h4>Positions across the books</h4>' +
+        table(
+          ['Entity', 'Assets', 'Liabilities', 'Equity', 'Profit'],
+          banks.map((bank) => {
+            const r = report(s, bank);
+            return [
+              bookNames[bank],
+              money(r.asset),
+              money(r.liability),
+              money(r.closingEquity),
+              money(r.profit),
+            ];
+          }),
+          'All entities in GBP at this step'
+        )
+      : '';
+  return (
+    '<div class="la-equation"><span>' +
+    money(y.asset) +
+    '<small>Assets</small></span><i>=</i><span>' +
+    money(y.liability) +
+    '<small>Liabilities</small></span><i>+</i><span>' +
+    money(y.closingEquity) +
+    '<small>Equity</small></span></div>' +
+    table(
+      ['GBP reporting view', 'Before', 'After', 'Change'],
+      rows,
+      'Balance sheet and profit and loss'
+    ) +
+    comparison +
+    '<details><summary>Trial balance</summary>' +
+    trial(s, book) +
+    '</details>'
+  );
+}
+function trial(s: State, book: Book) {
+  let dr = 0n,
+    cr = 0n;
+  const rows = Object.entries(s.gl)
+    .filter(([id]) => accounts[id].book === book)
+    .map(([id, n]) => {
+      const a = accounts[id],
+        left = normalSide(roleClass[a.role]) === 'Dr',
+        gbp = reporting(n, a.currency);
+      if (left) dr += gbp;
+      else cr += gbp;
+      return [a.name, left ? money(gbp) : '—', left ? '—' : money(gbp)];
+    });
+  rows.push(['Total', money(dr), money(cr)]);
+  return table(['GL balance in GBP', 'Debit', 'Credit'], rows, 'Trial balance');
+}
+export function evidence(l: Lesson, s: State, e: Event | undefined, fault: string) {
+  const lines: string[] = [
+    e?.evidence ?? 'Opening positions checked against each book and its control accounts.',
+  ];
+  const controlIds = new Set(
+    Object.keys(s.records)
+      .map((id) => details[id].control)
+      .filter((x): x is string => !!x)
+  );
+  for (const id of controlIds) {
+    const sum = Object.keys(s.records)
+      .filter((k) => details[k].control === id)
+      .reduce((v, k) => v + s.records[k], 0n);
+    lines.push(
+      accounts[id].name +
+        ' ' +
+        native(s, id) +
+        ' · supporting records ' +
+        money(sum, accounts[id].currency) +
+        '.'
+    );
+  }
+  for (const [a, b] of l.pairs)
+    lines.push(
+      accounts[a].name +
+        ' ' +
+        native(s, a) +
+        ' agrees with ' +
+        (accounts[b]
+          ? bookNames[accounts[b].book] + '’s ' + accounts[b].name.toLowerCase()
+          : details[b].name.toLowerCase()) +
+        '.'
+    );
+  if ('statement' in s.records) {
+    for (const [a, b] of [
+      ['statement', 'nostro'],
+      ['fundStmt', 'funding'],
+    ]) {
+      const diff = value(s, b) - value(s, a);
+      lines.push(
+        details[a].name +
+          ' ' +
+          native(s, a) +
+          ' · ' +
+          (diff
+            ? 'awaiting statement for a net movement of ' + money(diff, 'USD')
+            : 'matches the GL mirror') +
+          '.'
+      );
+    }
+  }
+  const op = Object.values(s.ops).at(-1);
+  const owe = Object.entries(s.gl)
+    .filter(([id, v]) => roleClass[accounts[id].role] === 'liability' && v > 0n)
+    .map(([id]) => bookNames[accounts[id].book] + ' · ' + accounts[id].name + ' ' + native(s, id));
+  return (
+    '<p class="la-check-status ' +
+    (op && ['pending', 'unknown', 'rejected'].includes(op.status) ? 'warn' : '') +
+    '">' +
+    (op
+      ? 'Payment ' + op.ref + ' · ' + op.status + ' · attempt ' + op.attempt
+      : 'Evidence at this step') +
+    '</p><ul class="la-list">' +
+    lines.map((x) => '<li>' + x + '</li>').join('') +
+    '</ul><h4>Who is still owed money?</h4><p>' +
+    (owe.join('<br>') || 'No outstanding liability in these opening books.') +
+    '</p>' +
+    (l.id === 'exceptions' ? mismatch(fault) : '')
+  );
+}
+export function mismatch(fault: string) {
+  const refs: Item[] = [
+    { ref: 'P-41', from: 'Maya', to: 'Leo', amount: 4000n, currency: 'GBP' },
+    { ref: 'P-42', from: 'Maya', to: 'Ana', amount: 6000n, currency: 'GBP' },
+  ];
+  const actual = refs.map((x) => ({ ...x }));
+  if (fault === 'amount') {
+    actual[0].amount = 6000n;
+    actual[1].amount = 4000n;
+  }
+  if (fault === 'owner') {
+    actual[0].to = 'Ana';
+  }
+  if (fault === 'duplicate') {
+    actual[1].ref = 'P-41';
+  }
+  const issues = reconcile(refs, actual);
+  return (
+    '<h4>Can two wrong statements close at £100?</h4><p class="la-hint">A separate two-payment exercise. Both statements total £100. Match the identifiers and beneficiaries.</p><label class="la-field">Statement sample <select id="la-fault">' +
+    [
+      ['clean', 'Correct entries'],
+      ['amount', 'Swapped amounts'],
+      ['owner', 'Wrong beneficiary'],
+      ['duplicate', 'Duplicate and missing reference'],
+    ]
+      .map(
+        ([v, t]) =>
+          '<option value="' + v + '" ' + (v === fault ? 'selected' : '') + '>' + t + '</option>'
+      )
+      .join('') +
+    '</select></label>' +
+    table(
+      ['Expected', 'Reported'],
+      refs.map((r, i) => [
+        r.ref + ' · ' + r.to + ' · ' + money(r.amount),
+        actual[i].ref + ' · ' + actual[i].to + ' · ' + money(actual[i].amount),
+      ]),
+      'Item-level matching example'
+    ) +
+    '<p class="la-check-status ' +
+    (issues.length ? 'warn' : '') +
+    '">' +
+    (issues.join('<br>') || 'Both references, amounts and beneficiaries match.') +
+    '</p>'
+  );
+}
