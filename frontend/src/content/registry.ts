@@ -1,6 +1,9 @@
 import type { ModuleMeta, ModuleContent } from './types';
 
+import accountingTopic, { accountingMeta } from './modules/27-bank-accounting.ts';
+
 export const MODULE_INDEX: ModuleMeta[] = [
+  accountingMeta,
   { id: 'payments-fundamentals', number: '18', title: 'Payments fundamentals', summary: 'Card schemes, interchange, acquiring, and how money actually moves when you tap your phone.', ready: true, updatedAt: '2026-11-28', changeType: 'updated', changeSummary: 'Worked UK example covering customer receipt and interbank settlement.' },
   { id: 'existing-rails', number: '01', title: 'The existing rails', summary: 'SWIFT, RTGS, correspondent banking \u2014 the baseline this is all responding to.', ready: true, updatedAt: '2026-11-28', changeType: 'updated', changeSummary: 'Updated UK settlement timings, correspondent account postings and the Swift ISO 20022 migration.' },
   { id: 'swift-bank-gateway', number: '25', title: 'Inside a bank SWIFT gateway', summary: 'The SWIFT estate is a controlled financial messaging layer — not a send/receive pipe, not a settlement rail, and not a liquidity manager. Understanding its six roles clarifies what it does, what it does not do, and why it is treated as a high-impact control surface.', ready: true, updatedAt: '2026-07-07', changeType: 'new', changeSummary: 'Route-map visual released as live teaching visual — all six SWIFT estate roles active.' },
@@ -55,6 +58,7 @@ const LOADERS: Record<string, () => Promise<{ default: ModuleContent }>> = {
   'bank-strategy': () => import('./modules/15-bank-strategy'),
   'failure-modes': () => import('./modules/16-failure-modes'),
   'whats-next': () => import('./modules/22-whats-next'),
+  'bank-accounting': async () => ({ default: accountingTopic }),
   glossary: () => import('./modules/17-glossary'),
 };
 
@@ -64,7 +68,7 @@ export interface Category {
 }
 
 export const CATEGORIES: Category[] = [
-  { label: "Today's rails", ids: ['payments-fundamentals', 'existing-rails', 'swift-bank-gateway', 'forms-of-money', 'risk-benefit'] },
+  { label: "Today's rails", ids: ['bank-accounting', 'payments-fundamentals', 'existing-rails', 'swift-bank-gateway', 'forms-of-money', 'risk-benefit'] },
   { label: 'The technology', ids: ['what-actually-moves', 'dlt-basics', 'crypto-assets'] },
   { label: 'New instruments', ids: ['stablecoins', 'cbdc', 'tokenization', 'deposit-tokens', 'gbtd', 'stablecoin-market-structure'] },
   { label: 'Markets & scale', ids: ['defi', 'market-sizing', 'global-initiatives', 'market-structure', 'settlement'] },

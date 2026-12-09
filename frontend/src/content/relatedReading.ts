@@ -1,5 +1,6 @@
 /** One useful follow-on question for each learning topic, including non-adjacent topics. */
 export const RELATED_READING: Record<string, { label: string; destination: string }> = {
+  'bank-accounting': { label: 'Trace an interbank settlement in the UK', destination: 'existing-rails#uk-payment-rails' },
   'payments-fundamentals': { label: 'How do CHAPS, Bacs and Faster Payments settle between banks?', destination: 'existing-rails#uk-payment-rails' },
   'existing-rails': { label: 'What does a bank’s Swift gateway do with the payment instruction?', destination: 'swift-bank-gateway#section-the-six-roles-of-a-bank-swift-estate' },
   'swift-bank-gateway': { label: 'Which account actually moves when a correspondent pays?', destination: 'existing-rails#nostro-vostro' },
