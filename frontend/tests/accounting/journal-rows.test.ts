@@ -1,69 +1,75 @@
-// Expected values are written by hand from the scenario, not read back from the engine.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { firstDeposit } from '../../src/accounting/foundations.ts';
+import { course } from '../../src/accounting/course.ts';
 import { replay } from '../../src/accounting/engine.ts';
-import { journalRows, countResult } from '../../src/accounting/views.ts';
-import { cashCount } from '../../src/accounting/cash-controls.ts';
-import { journal, parseAmount, state } from '../../src/accounting/model.ts';
-import type { Event } from '../../src/accounting/model.ts';
+import { parseAmount, value } from '../../src/accounting/model.ts';
+import { cashCounter } from '../../src/accounting/foundations.ts';
+import { countResult, openItems } from '../../src/accounting/views.ts';
+import { journalRows } from '../../src/accounting/views.ts';
 
-const postingStep = (l: ReturnType<typeof firstDeposit>) => l.stages.findIndex((e) => e.journals.length > 0);
-
-test('a £1,000 deposit posts Dr teller cash and Cr customer deposits, each from zero to £1,000', () => {
-  const l = firstDeposit(100000n);
-  const k = postingStep(l);
-  const [book] = journalRows(l.stages[k], replay(l, k), replay(l, k + 1));
-  const row = Object.fromEntries(book.rows.map((r) => [r.accountId, r]));
-  assert.deepEqual(
-    [row.tellerCash.side, row.tellerCash.amount, row.tellerCash.opening, row.tellerCash.resulting],
-    ['Dr', 100000n, 0n, 100000n]
-  );
-  assert.deepEqual(
-    [row.deposits.side, row.deposits.amount, row.deposits.opening, row.deposits.resulting],
-    ['Cr', 100000n, 0n, 100000n]
-  );
-  assert.equal(row.tellerCash.entity, 'Sending bank');
+// The journal table, the balances and the engine read the same events. For every chapter, variant
+// and posting step, each account's first row opens at the engine's prior balance and its last row
+// results in the engine's new balance.
+test('journal rows agree with the engine at every posting step of every chapter', () => {
+  let checked = 0;
+  for (const c of course)
+    for (const variant of c.variants) {
+      const l = c.build(c.start, variant);
+      for (let i = 1; i <= l.stages.length; i++) {
+        const e = l.stages[i - 1];
+        if (!e.journals.length) continue;
+        const before = replay(l, i - 1),
+          now = replay(l, i);
+        const rows = journalRows(l, e, before);
+        assert.equal(rows.length, e.journals.reduce((n, j) => n + j.lines.length, 0));
+        for (const id of new Set(rows.map((r) => r.accountId))) {
+          const mine = rows.filter((r) => r.accountId === id);
+          assert.equal(mine[0].opening, value(before, id), c.id + ' ' + e.id + ' ' + id + ' opening');
+          assert.equal(mine.at(-1)!.resulting, value(now, id), c.id + ' ' + e.id + ' ' + id + ' resulting');
+          checked++;
+        }
+        for (const r of rows) assert.ok(r.entity && !r.entity.includes('{'), 'entity named');
+      }
+    }
+  assert.ok(checked > 60, 'checked ' + checked + ' account movements');
 });
 
-test('a partial deposit of £732.17 keeps pence exact on both postings', () => {
-  const l = firstDeposit(parseAmount('732.17'));
-  const k = postingStep(l);
-  const [book] = journalRows(l.stages[k], replay(l, k), replay(l, k + 1));
-  for (const row of book.rows) {
-    assert.equal(row.amount, 73217n);
-    assert.equal(row.resulting, 73217n);
-  }
-});
-
-test('a repeated account in one journal carries its running balance from line to line', () => {
-  const j = journal('alder', { account: 'tellerCash', side: 'Dr', amount: 10000n }, { account: 'tellerCash', side: 'Cr', amount: 4000n });
-  const before = state({ tellerCash: 0n }, {});
-  const e = { id: 'synthetic', journals: [j], changes: [] } as unknown as Event;
-  const [book] = journalRows(e, before);
+test('pence stay exact on a £732.17 deposit and its £146.43 withdrawal', () => {
+  const l = cashCounter(parseAmount('732.17'));
+  const deposit = journalRows(l, l.stages[1], replay(l, 1));
   assert.deepEqual(
-    book.rows.map((r) => [r.side, r.opening, r.resulting]),
+    deposit.map((r) => [r.amount, r.opening, r.resulting]),
     [
-      ['Dr', 0n, 10000n],
-      ['Cr', 10000n, 6000n],
+      [73217n, 0n, 73217n],
+      [73217n, 0n, 73217n],
+    ]
+  );
+  const withdrawal = journalRows(l, l.stages[3], replay(l, 3));
+  assert.deepEqual(
+    withdrawal.map((r) => [r.amount, r.resulting]),
+    [
+      [14643n, 58574n],
+      [14643n, 58574n],
     ]
   );
 });
 
-test('a £20 short count is an open exception and the booked balances are unchanged', () => {
-  const l = firstDeposit(100000n);
-  const k = postingStep(l);
-  const after = replay(l, k + 1);
-  const proof = cashCount(l, after, 'till', 98000n);
-  assert.equal(proof.difference, -2000n);
-  assert.equal(
-    countResult(proof.difference, 'GBP'),
-    '£20 short. Exception open: booked balances stay as recorded until the difference is explained.'
-  );
-  assert.equal(after.gl.deposits, 100000n, 'the customer deposit is still £1,000');
-});
-
-test('a matching or missing count gives the plain result', () => {
+test('a shortage is one open exception and the booked customer balance stays visible', () => {
+  assert.equal(countResult(-2000n, 'GBP'), '£20 short. Exception open.');
+  assert.equal(countResult(150n, 'GBP'), '£1.50 over. Exception open.');
   assert.equal(countResult(0n, 'GBP'), 'Count matches the register.');
-  assert.equal(countResult(undefined, 'GBP'), 'Awaiting a physical count.');
+  assert.equal(countResult(undefined, 'GBP'), 'No count entered.');
+  const l = cashCounter(100000n);
+  // Counted at the reconcile step, then the reader moves on to the withdrawal: the exception stays open.
+  const s = replay(l, 4),
+    b = replay(l, 3);
+  const { open } = openItems(l, b, s, l.stages[3], {
+    counts: [{ at: 'Reconcile deposit', location: 'till', difference: -2000n }],
+    sample: '',
+    wrongCustomer: false,
+  });
+  assert.equal(open.length, 1);
+  assert.match(open[0].text, /£20 short at the count after Reconcile deposit/);
+  assert.match(open[0].note!, /Customer’s account shows £800/);
+  assert.equal(s.records.maya, 80000n);
 });

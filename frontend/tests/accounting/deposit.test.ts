@@ -1,28 +1,29 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { cashCount, cashItems, matchCashItem } from '../../src/accounting/cash-controls.ts';
-import { firstDeposit } from '../../src/accounting/foundations.ts';
+import { cashCounter } from '../../src/accounting/foundations.ts';
 import { apply, checkState, replay, report } from '../../src/accounting/engine.ts';
 import { parseAmount, money, quote, roleClass, normalSide } from '../../src/accounting/model.ts';
 
 test('cash oracle, including the opening and account-creation step', () => {
-  const l = firstDeposit(100000n);
+  const l = cashCounter(100000n);
   for (const [step, wallet, deposit] of [
     [0, 100000n, 0n],
     [1, 100000n, 0n],
     [2, 0n, 100000n],
     [3, 0n, 100000n],
+    [4, 20000n, 80000n],
   ] as const) {
     const s = replay(l, step);
-    assert.deepEqual(s.gl, { tellerCash: deposit, vaultCash: 0n, deposits: deposit });
-    assert.deepEqual(s.records, { wallet, till: deposit, vaultRegister: 0n, maya: deposit });
+    assert.deepEqual(s.gl, { tellerCash: deposit, deposits: deposit });
+    assert.deepEqual(s.records, { wallet, till: deposit, maya: deposit });
     assert.equal(report(s, 'alder').profit, 0n);
     assert.equal(s.records.wallet + s.records.maya, 100000n);
   }
   assert.deepEqual(replay(l, 0), l.opening);
 });
 test('pence remain exact on a partial deposit and rewind', () => {
-  const l = firstDeposit(parseAmount('732.17'));
+  const l = cashCounter(parseAmount('732.17'));
   assert.equal(replay(l, 3).records.wallet, 26783n);
   assert.equal(replay(l, 1).gl.tellerCash, 0n);
   assert.equal(money(73217n), '£732.17');
@@ -31,8 +32,8 @@ test('pence remain exact on a partial deposit and rewind', () => {
   for (const bad of ['-1', '0.001', '1e3', 'Infinity', '3,400']) assert.throws(() => parseAmount(bad));
 });
 test('corrupt openings, wrong book, wrong classification, and unallocated cash are detected atomically', () => {
-  const l = firstDeposit(100000n);
-  assert.throws(() => checkState({ ...l.opening, gl: { tellerCash: 1n, vaultCash: 0n, deposits: 0n } }));
+  const l = cashCounter(100000n);
+  assert.throws(() => checkState({ ...l.opening, gl: { tellerCash: 1n, deposits: 0n } }));
   const good = l.stages[1];
   const bad = structuredClone(good);
   bad.journals[0].book = 'beacon';
@@ -62,25 +63,39 @@ test('five account classes have the intended normal side', () => {
 });
 
 test('only physical custody points can appear in the cash route', () => {
-  const l = firstDeposit(100000n);
+  const l = cashCounter(100000n);
   assert.deepEqual(
     l.markers.map((m) => m.ref),
-    ['wallet', 'till', 'vaultRegister']
+    ['wallet', 'till']
   );
   assert.deepEqual(l.stages[1].route, {
     from: 'person',
     to: 'drawer',
     ref: 'till',
-    label: 'Cash accepted',
+    label: 'Notes handed over',
   });
   assert.deepEqual(l.stages[1].journals[0].lines, [
     { account: 'tellerCash', side: 'Dr', amount: 100000n },
     { account: 'deposits', side: 'Cr', amount: 100000n },
   ]);
+  assert.deepEqual(l.stages[3].route, { from: 'drawer', to: 'person', ref: 'till', label: 'Notes paid out' });
+});
+
+test('a withdrawal voucher must pay out notes, reduce the register and debit the named customer', () => {
+  const l = cashCounter(100000n);
+  const s = replay(l, 3);
+  const reversed = structuredClone(l.stages[3]);
+  reversed.changes = reversed.changes.map((c) => ({ ...c, amount: -c.amount }));
+  assert.throws(() => apply(s, reversed), /reconcile/);
+  const credited = structuredClone(l.stages[3]);
+  credited.journals[0].lines.reverse();
+  credited.journals[0].lines = credited.journals[0].lines.map((x) => ({ ...x, side: x.side === 'Dr' ? 'Cr' : 'Dr' }));
+  assert.throws(() => apply(s, credited), /face value/);
+  assert.equal(apply(s, l.stages[3]).records.maya, 80000n);
 });
 
 test('a physically observed count can be absent, exact, short, over or zero independently of the GL', () => {
-  const l = firstDeposit(100000n);
+  const l = cashCounter(100000n);
   const s = replay(l, 3);
   const books = structuredClone(s);
   for (const [actual, difference] of [
@@ -104,7 +119,7 @@ test('a physically observed count can be absent, exact, short, over or zero inde
 });
 
 test('the voucher identifies a misallocated credit even with perfectly balanced GL and physical proof', () => {
-  const l = firstDeposit(100000n);
+  const l = cashCounter(100000n);
   const wrong = structuredClone(l.stages[1]);
   wrong.changes.find((c) => c.record === 'maya')!.record = 'leo';
   const { voucher, entry } = cashItems(wrong)!;
@@ -133,7 +148,7 @@ test('the voucher identifies a misallocated credit even with perfectly balanced 
 });
 
 test('a second system event cannot post the same counter voucher again', () => {
-  const l = firstDeposit(25000n);
+  const l = cashCounter(25000n);
   const s = replay(l, 2);
   const retried = { ...l.stages[1], id: 'D01-import-again' };
   assert.throws(() => apply(s, retried), /Duplicate counter receipt/);

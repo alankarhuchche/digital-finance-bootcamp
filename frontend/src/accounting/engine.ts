@@ -1,6 +1,6 @@
 import { accounts, details, definition, roleClass, normalSide, reporting, value } from './model.ts';
 import { verifyCashReceipt } from './contracts.ts';
-import type { Book, Event, Item, Lesson, Operation, Rail, State, Status } from './model.ts';
+import type { Book, Event, Item, Lesson, Line, Operation, Rail, RailLeg, State, Status } from './model.ts';
 
 function fail(message: string): never {
   throw Error(message);
@@ -58,6 +58,24 @@ const transitions: Record<'new' | Status, Status[]> = {
   settled: [],
   refunded: [],
 };
+const sameItem = (a: Item, b: Item) =>
+  a.ref === b.ref &&
+  a.amount === b.amount &&
+  a.from === b.from &&
+  a.to === b.to &&
+  a.currency === b.currency &&
+  a.source?.amount === b.source?.amount &&
+  a.source?.currency === b.source?.currency;
+// Each expected leg must be used exactly once, and nothing else may post.
+function fulfils(lines: Line[], legs: RailLeg[]) {
+  const left = [...legs];
+  for (const l of lines) {
+    const i = left.findIndex((x) => x.account === l.account && x.side === l.side && x.amount === l.amount);
+    if (i < 0) return false;
+    left.splice(i, 1);
+  }
+  return left.length === 0;
+}
 function controlOperation(s: State, e: Event, op: Operation, rail?: Rail) {
   if (!rail) fail('Settlement accounts have not been configured.');
   const prior = s.ops[op.ref];
@@ -71,7 +89,7 @@ function controlOperation(s: State, e: Event, op: Operation, rail?: Rail) {
       e.proof?.outcome !== op.status ||
       e.proof.ref !== op.ref ||
       e.proof.attempt !== op.attempt ||
-      e.proof.source !== 'settlement ledger'
+      !rail.proofs[op.status].includes(e.proof.source)
     )
       fail('Definitive linked settlement evidence is required.');
   }
@@ -81,53 +99,37 @@ function controlOperation(s: State, e: Event, op: Operation, rail?: Rail) {
     : instruction;
   if (!original || original.ref !== op.ref || original.amount <= 0n)
     fail('Payment instruction missing.');
-  if (
-    instruction &&
-    (instruction.ref !== original.ref ||
-      instruction.amount !== original.amount ||
-      instruction.from !== original.from ||
-      instruction.to !== original.to ||
-      instruction.currency !== original.currency)
-  )
-    fail('Instruction changed during recovery.');
-  const n = original.amount;
+  if (instruction && !sameItem(instruction, original)) fail('Instruction changed during recovery.');
   const payer = details[rail.payer],
     payee = details[rail.payee];
+  const debit = original.source ?? { amount: original.amount, currency: original.currency };
   if (
     !payer?.control ||
     !payee?.control ||
     original.from !== payer.owner ||
     original.to !== payee.owner ||
-    payer.currency !== original.currency ||
+    payer.currency !== debit.currency ||
     payee.currency !== original.currency
   )
     fail('Incorrect settlement parties or currency.');
-  // A retry can release the original payable once. It cannot create a second customer debit.
-  const expected: [string, string][] = !prior
-    ? [
-        [payer.control, 'Dr'],
-        [rail.payable, 'Cr'],
-      ]
-    : op.status === 'settled'
-      ? [
-          [rail.payable, 'Dr'],
-          [rail.senderReserve, 'Cr'],
-          [rail.receiverReserve, 'Dr'],
-          [payee.control, 'Cr'],
-          [rail.centralSender, 'Dr'],
-          [rail.centralReceiver, 'Cr'],
-        ]
-      : op.status === 'refunded'
-        ? [
-            [rail.payable, 'Dr'],
-            [payer.control, 'Cr'],
-          ]
-        : [];
-  const lines = e.journals.flatMap((j) => j.lines);
+  // The contract itself must pay this instruction: debit the payer, credit the payee, refund the payer.
+  const has = (legs: RailLeg[], account: string, side: 'Dr' | 'Cr', amount: bigint) =>
+    legs.some((l) => l.account === account && l.side === side && l.amount === amount);
   if (
-    lines.length !== expected.length ||
-    expected.some(([a, d]) => !lines.some((l) => l.account === a && l.side === d && l.amount === n))
+    !has(rail.debit, payer.control, 'Dr', debit.amount) ||
+    !has(rail.settled, payee.control, 'Cr', original.amount) ||
+    !has(rail.refunded, payer.control, 'Cr', debit.amount)
   )
+    fail('Settlement contract does not fulfil the instruction.');
+  // A retry can release the original payable once. It cannot create a second customer debit.
+  const expected = !prior
+    ? rail.debit
+    : op.status === 'settled'
+      ? rail.settled
+      : op.status === 'refunded'
+        ? rail.refunded
+        : [];
+  if (!fulfils(e.journals.flatMap((j) => j.lines), expected))
     fail('Settlement postings do not fulfil the instruction.');
   const record = !prior
     ? rail.payer
@@ -136,9 +138,10 @@ function controlOperation(s: State, e: Event, op: Operation, rail?: Rail) {
       : op.status === 'refunded'
         ? rail.payer
         : '';
+  const amount = !prior ? -debit.amount : op.status === 'settled' ? original.amount : debit.amount;
   if (
     e.changes.length !== (record ? 1 : 0) ||
-    (record && (e.changes[0].record !== record || e.changes[0].amount !== (!prior ? -n : n)))
+    (record && (e.changes[0].record !== record || e.changes[0].amount !== amount))
   )
     fail('Wrong payment party or amount.');
 }
@@ -153,13 +156,15 @@ export function apply(s: State, e: Event, pairs: Lesson['pairs'] = [], rail?: Ra
     if (!instruction.ref || instruction.amount <= 0n) fail('Invalid instruction amount.');
     for (const leg of allocations) {
       const d = details[leg.record];
+      // The payer side may be in another currency when the instruction carries a source amount.
+      const side = leg.sign < 0 && instruction.source ? instruction.source : instruction;
       const rows = e.changes.filter((row) => row.record === leg.record);
       if (
         !d ||
-        d.currency !== instruction.currency ||
+        d.currency !== side.currency ||
         d.owner !== (leg.sign < 0 ? instruction.from : instruction.to) ||
         rows.length !== 1 ||
-        rows[0].amount !== BigInt(leg.sign) * instruction.amount
+        rows[0].amount !== BigInt(leg.sign) * side.amount
       )
         fail('Instruction owner or amount mismatch.');
     }
@@ -198,11 +203,8 @@ export function apply(s: State, e: Event, pairs: Lesson['pairs'] = [], rail?: Ra
       next.history.flatMap((h) => h.statementItems ?? [])
     );
     if (issues.length) fail('Statement mismatch: ' + issues.join(', '));
-    if (
-      value(next, 'statement') !== value(next, 'nostro') ||
-      value(next, 'fundStmt') !== value(next, 'funding')
-    )
-      fail('Statement closing balances disagree.');
+    if ('statement' in next.records && value(next, 'statement') !== value(next, 'nostro'))
+      fail('Statement closing balance disagrees with the Nostro.');
   }
   checkState(next, pairs);
   return next;

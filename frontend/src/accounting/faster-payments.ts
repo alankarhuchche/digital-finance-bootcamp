@@ -1,70 +1,189 @@
-import { between } from './payments.ts';
-import { change, cr, dr, event, journal, marker, money, recordTransfer, route } from './model.ts';
+import { change, cr, dr, event, journal, marker, money, recordTransfer, route, state } from './model.ts';
 import type { Lesson } from './model.ts';
+import { reservePairs } from './payments.ts';
 
+// Two payments in one settlement cycle. Customers are credited in real time; the banks settle the net later.
 export function fasterPayments(amount: bigint): Lesson {
-  const example = between(amount);
-  const returned = amount / 2n;
-  const net = amount - returned;
+  const back = amount / 2n;
+  const net = amount - back;
+  const cycle = 'Settles at the next FPS cycle in RTGS.';
   return {
-    ...example,
     id: 'faster-payments',
     name: 'UK Faster Payments',
-    title: 'Customer credit before net settlement',
+    title: 'Two payments, one net settlement',
+    unit: 'GBP',
+    default: 10000n,
     min: 2n,
-    intro: 'Post two payments in opposite directions. The customers see two gross payments. At the settlement window, the banks settle the net position in central bank money.',
-    opening: {
-      ...example.opening,
-      gl: { ...example.opening.gl, aClearingReceivable: 0n, bClearingReceivable: 0n, bClearingPayable: 0n },
-    },
-    rail: undefined,
+    max: 90000n,
+    roles: { alder: 'Customer’s bank', beacon: 'Beneficiary’s bank', central: 'Bank of England' },
+    intro:
+      'Customer sends Beneficiary ' +
+      money(amount) +
+      '. Later Beneficiary sends ' +
+      money(back) +
+      ' back. Each is credited at once. The banks settle only the ' +
+      money(net) +
+      ' difference, at the next settlement cycle.',
+    assumptions:
+      'Two direct participants stand in for the whole scheme, which nets across all of them. Account names and posting moments are this lab’s design. The pre-funded account each bank also holds is left out.',
+    opening: state(
+      {
+        vaultCash: 50000n,
+        aRes: 50000n,
+        deposits: 90000n,
+        aCap: 10000n,
+        aClearingPayable: 0n,
+        aClearingReceivable: 0n,
+        bRes: 20000n,
+        bDeposits: 0n,
+        bCap: 20000n,
+        bClearingReceivable: 0n,
+        bClearingPayable: 0n,
+        securities: 70000n,
+        rA: 50000n,
+        rB: 20000n,
+      },
+      { vaultRegister: 50000n, maya: 90000n, leoB: 0n }
+    ),
+    pairs: reservePairs,
+    openingText:
+      'Customer has £900 at her bank. Customer’s bank holds £500 of reserves at the Bank of England and Beneficiary’s bank £200.',
     markers: [
-      marker('sender', 'Sending bank reserves', 'bank', 'aRes'),
-      marker('receiver', 'Receiving bank reserves', 'bank', 'bRes'),
+      marker('sender', 'Customer’s bank reserves', 'bank', 'aRes'),
+      marker('boe', 'Bank of England', 'bank', 'rA'),
+      marker('receiver', 'Beneficiary’s bank reserves', 'bank', 'bRes'),
     ],
+    open: {
+      aClearingPayable: cycle,
+      aClearingReceivable: cycle,
+      bClearingPayable: cycle,
+      bClearingReceivable: cycle,
+    },
+    proofs: {
+      refs: [
+        ['FPS-out', 'FPS-out · ' + money(amount) + ' to Beneficiary'],
+        ['FPS-back', 'FPS-back · ' + money(back) + ' to Customer'],
+      ],
+      stages: [
+        ['credit', 'Customer credit'],
+        ['clearing', 'Clearing'],
+        ['settlement', 'Settlement'],
+      ],
+    },
     stages: [
-      event('FPS-out', 'Post first payment',
-        'The receiving bank makes ' + money(amount) + ' available. It has a clearing receivable. The sending bank owes that amount to clearing. Both reserve accounts stay at their opening balances.',
-        'Match the accepted payment reference to the two customer entries and the clearing position.',
+      event(
+        'FPS-out',
+        'Send ' + money(amount),
+        'Customer pays Beneficiary ' +
+          money(amount) +
+          '. Beneficiary’s bank accepts it and credits Beneficiary straight away. Neither bank has paid the other.',
+        'Beneficiary’s bank accepted FPS-out in real time. The scheme holds it in the current cycle.',
         {
           journals: [
-            journal('alder', dr('deposits', amount), cr('pending', amount)),
+            journal('alder', dr('deposits', amount), cr('aClearingPayable', amount)),
             journal('beacon', dr('bClearingReceivable', amount), cr('bDeposits', amount)),
           ],
           changes: [change('maya', -amount), change('leoB', amount)],
           mandate: recordTransfer('FPS-out', 'maya', 'leoB', amount),
-        }),
-      event('FPS-back', 'Post return payment',
-        'The beneficiary makes a separate payment of ' + money(returned) + ' in the opposite direction. Both banks now have a clearing payable and a clearing receivable.',
-        'Keep the two references and customer amounts distinct for reconciliation.',
-        {
-          journals: [
-            journal('beacon', dr('bDeposits', returned), cr('bClearingPayable', returned)),
-            journal('alder', dr('aClearingReceivable', returned), cr('deposits', returned)),
+          marks: [
+            ['FPS-out', 'credit', 'Accepted by Beneficiary’s bank'],
+            ['FPS-out', 'clearing', 'In settlement cycle 1'],
           ],
-          changes: [change('leoB', -returned), change('maya', returned)],
-          mandate: recordTransfer('FPS-back', 'leoB', 'maya', returned),
-        }),
-      event('FPS-net', 'Settle net reserves',
-        'The sending bank pays ' + money(net) + ' in reserves. Each bank clears its gross clearing balances against the net cash posting. Both customer accounts already reflect their payments.',
-        'Reconcile gross scheme items to the net participant position, then match that position to RTGS.',
+        }
+      ),
+      event(
+        'FPS-back',
+        'Receive ' + money(back),
+        'Beneficiary pays Customer ' +
+          money(back) +
+          ' in a separate payment. Customer’s bank credits her at once. Each bank now has a clearing payable and a clearing receivable.',
+        'Customer’s bank accepted FPS-back. It sits in the same cycle as FPS-out.',
         {
           journals: [
-            journal('alder', dr('pending', amount), cr('aClearingReceivable', returned), cr('aRes', net)),
-            journal('beacon', dr('bClearingPayable', returned), dr('bRes', net), cr('bClearingReceivable', amount)),
+            journal('beacon', dr('bDeposits', back), cr('bClearingPayable', back)),
+            journal('alder', dr('aClearingReceivable', back), cr('deposits', back)),
+          ],
+          changes: [change('leoB', -back), change('maya', back)],
+          mandate: recordTransfer('FPS-back', 'leoB', 'maya', back),
+          marks: [
+            ['FPS-back', 'credit', 'Accepted by Customer’s bank'],
+            ['FPS-back', 'clearing', 'In settlement cycle 1'],
+          ],
+        }
+      ),
+      event(
+        'FPS-cycle',
+        'Cycle closes',
+        'At the cut-off the scheme nets the cycle. Customer’s bank sent ' +
+          money(amount) +
+          ' and received ' +
+          money(back) +
+          ', so it owes ' +
+          money(net) +
+          '. Beneficiary’s bank is owed ' +
+          money(net) +
+          '.',
+        'Net position report for cycle 1: Customer’s bank −' +
+          money(net) +
+          ', Beneficiary’s bank +' +
+          money(net) +
+          '.',
+        {
+          changed: 'The scheme reported each bank’s net position. Nothing has settled and no balance moved.',
+          marks: [
+            ['FPS-out', 'clearing', 'Netted in cycle 1'],
+            ['FPS-back', 'clearing', 'Netted in cycle 1'],
+          ],
+        }
+      ),
+      event(
+        'FPS-settle',
+        'Settle ' + money(net) + ' in RTGS',
+        'The Bank of England moves ' +
+          money(net) +
+          ' of reserves from Customer’s bank to Beneficiary’s bank. Each bank clears both gross clearing items against that one movement.',
+        'RTGS settlement entries for cycle 1 match each bank’s net position report.',
+        {
+          journals: [
+            journal('alder', dr('aClearingPayable', amount), cr('aClearingReceivable', back), cr('aRes', net)),
+            journal('beacon', dr('bClearingPayable', back), dr('bRes', net), cr('bClearingReceivable', amount)),
             journal('central', dr('rA', net), cr('rB', net)),
           ],
-          route: route('sender', 'receiver', 'bRes', 'Net reserve settlement'),
-        }),
+          route: route('sender', 'receiver', 'bRes', 'Net reserves settled'),
+          marks: [
+            ['FPS-out', 'settlement', 'RTGS net settlement, cycle 1'],
+            ['FPS-back', 'settlement', 'RTGS net settlement, cycle 1'],
+          ],
+        }
+      ),
     ],
-    question: 'Which figure belongs on the RTGS statement for the sending bank in this example?',
-    choices: [money(amount), money(net), money(amount + returned)],
+    question: 'How much do Customer’s bank’s reserves fall at the cycle settlement?',
+    choices: [money(amount), money(net), money(amount + back)],
     answer: 1,
-    why: 'The net settlement debit is the outgoing payment less the incoming payment. The customer ledgers still show each gross amount.',
+    why:
+      'RTGS settles the net position: ' +
+      money(amount) +
+      ' out less ' +
+      money(back) +
+      ' in. The customer accounts still show each gross payment.',
     notes: [
-      ['Model scope', 'This is an illustrative two-participant window. The live scheme nets across its participants. The chart of accounts and customer posting sequence are sample choices.'],
-      ['Operations check', 'If the gross items match but the reserve debit differs from the net report, keep a settlement exception open. Avoid adjusting customer accounts to force the reserve reconciliation to agree.'],
+      [
+        'Why credit before settlement?',
+        'Pay.UK’s rules have payments exchanged in real time, every day, with deferred net settlement at the Bank of England, normally three times each banking day. Until the cycle settles, each bank carries the gap as a clearing receivable or payable.',
+      ],
+      [
+        'The pre-funded account',
+        'Each directly settling bank also holds cash at the Bank of England equal to its net sender cap, in a separate pre-funded account. In normal operation that account is untouched and settlement uses the reserves account, as here. If a participant cannot settle, the scheme can use its pre-funded cash to complete settlement.',
+      ],
+      [
+        'Returns and recalls',
+        'A Faster Payment cannot be recalled once sent. A return is a new payment that references the original, with its own clearing entries. The original postings stay.',
+      ],
+      [
+        'Operations check',
+        'If the gross items match but the reserves movement differs from the net position report, keep a settlement exception open. Do not adjust customer accounts to force the reserves reconciliation to agree.',
+      ],
     ],
-    sources: ['fps', 'iso'],
+    sources: ['payukFps', 'boeRtgs', 'ifrs9'],
   };
 }

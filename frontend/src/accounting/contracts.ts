@@ -55,26 +55,25 @@ export function verifyCashReceipt(e: Event): void {
 }
 
 // Ordered references come from the lesson brief. A missing stage can leave a perfectly balanced GL.
-export function plannedRefs(id: string, variant: string): string[] {
+export function expectedRefs(id: string, variant: string): string[] {
   const lists: Record<string, string> = {
-    fundamentals: 'D01-open D01-post D01-match',
-    cash: 'W01 D02 V01',
+    cash: 'D01-open D01-post D01-match W01',
     'on-us': 'P03-instruct P03-book',
-    'faster-payments': 'FPS-out FPS-back FPS-net',
+    'faster-payments': 'FPS-out FPS-back FPS-cycle FPS-settle',
+    international: 'P-205-debit P-205-send P-205-settle P-205-credit FX-311-cover P-205-stmt',
     interbank: 'P-104-debit P-104-clear P-104-settle-1',
     lending: 'L01-draw L01-spend L01-earn L01-accrue L01-principal L01-interest',
     fx: 'FX01-quote FX01-book FX01-price FX01-cover',
-    correspondent: 'C-71-fund C-71-stmt C-72-debit C-72-pay C-73-sweep C-73-stmt',
     digital: 'T-91-issue T-92-move T-93-redeem S-94-issue S-95-redeem',
   };
   if (id === 'exceptions') {
     const close =
-      variant === 'late'
-        ? 'P-104-settle-1'
-        : variant === 'refund'
-          ? 'P-104-reject P-104-refund'
-          : 'P-104-reject P-104-retry P-104-settle-2';
-    return ('P-104-debit P-104-timeout ' + close).split(' ');
+      variant === 'refund'
+        ? 'P-205-reject P-205-refund'
+        : variant === 'retry'
+          ? 'P-205-reject P-205-retry P-205-settle-2 P-205-stmt'
+          : 'P-205-settle-1 P-205-stmt';
+    return ('P-205-debit P-205-send P-205-silent ' + close).split(' ');
   }
   return lists[id].split(' ');
 }
