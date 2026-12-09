@@ -7,9 +7,9 @@ export const accountingMeta = {
   summary: 'Trace a cash deposit through customer records, bank journals and settlement.',
   ready: true,
   layout: 'wide' as const,
-  updatedAt: '2026-12-08',
-  changeType: 'new' as const,
-  changeSummary: 'Nine worked chapters, from a cash deposit to settlement failures and digital money.',
+  updatedAt: '2026-12-09',
+  changeType: 'updated' as const,
+  changeSummary: 'Reworked the chapter openings, navigation and visual treatment across the nine accounting scenarios.',
 };
 export default {
   ...accountingMeta,

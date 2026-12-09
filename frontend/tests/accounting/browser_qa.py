@@ -56,9 +56,9 @@ def run(args):
         assert [n.inner_text() for n in el(".la-nodes strong").all()] == ["Maya", "Teller drawer", "Branch vault"]
         assert el(".la-flow > span").inner_text() == "Maya → Teller drawer"
         assert "Maya’s account" in el(".la-book-link").inner_text()
-        assert el(".la-transit").count() == 1
+        assert el(".la-route.revealed").count() == 1
         el("#la-tab-checks").click()
-        assert el(".la-transit").count() == 0
+        assert el(".la-route.revealed").count() == 0
         assert el("#la-count-till").input_value() == ""
         assert "Awaiting a physical count" in el("#la-count-result-till").inner_text()
         for observed, outcome in [("98.999", "two decimal"), ("980", "£20 short"), ("1000", "matches the register"), ("0", "£1,000 short")]:
@@ -181,6 +181,10 @@ def run(args):
         el(".la-source-link").click()
         assert el("#la-sources").evaluate("e=>e===document.activeElement")
         assert el("#la-sources a").count() >= 3
+        page.evaluate("location.hash = 'chapter-fx'")
+        page.locator("#la-heading[data-chapter='fx']").wait_for()
+        page.go_back()
+        el("#la-heading").wait_for()
         el("#backBtn").click()
         assert el(".topic-card[data-id='bank-accounting']").is_visible()
         if args.offline:

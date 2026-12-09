@@ -23,7 +23,7 @@ export function correspondent(n: bigint): Lesson {
     min: 1n,
     max: 100000n,
     intro:
-      'Alder holds dollars at Beacon. Alder calls the account its Nostro, “ours with you”. Beacon calls the same account a Vostro, “yours with us”.',
+      'Alder keeps a dollar account at Beacon. The account is an asset on Alder’s books and a liability on Beacon’s. When a statement arrives late, compare the two records before deciding whether any money is missing.',
     opening: state(
       {
         funding: 200000n,
@@ -157,7 +157,7 @@ export function digital(n: bigint): Lesson {
     min: 1n,
     max: 100000n,
     intro:
-      'Maya converts part of her deposit into bank-issued tokens and pays Leo. Then Leo buys an externally issued stablecoin. Follow the identity of the debtor.',
+      'Maya pays Leo with a token issued by her bank. Later, Leo buys a stablecoin from a different issuer. At each step, ask who owes Leo and which record you would use to check his holding.',
     opening: state(
       { vaultCash: 100000n, deposits: 100000n, tokens: 0n, backing: 0n, coins: 0n },
       {

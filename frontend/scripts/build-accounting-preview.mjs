@@ -26,6 +26,7 @@ await writeFile(
   resolve(output),
   '<!doctype html><html lang="en-GB"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>How bank accounting works | Banking Rails</title><style>' +
     siteCss +
+    "\n#app.topic-layout-wide { margin-inline: auto; max-width: 1280px; }\n" +
     css +
     '</style><main id="app" class="topic-layout-wide"><header class="topic-header"><span class="eyebrow">Today’s rails</span><h1>How bank accounting works</h1></header><div id="topicBody"></div></main><script>' +
     js +

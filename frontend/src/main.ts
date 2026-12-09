@@ -33,7 +33,7 @@ function route(path: string): void {
   activeRoute = new AbortController();
   destroyChatWidget();
   closeSidebar();
-  app.classList.remove('topic-layout-wide');
+  app.classList.remove('topic-layout-wide', 'accounting-topic');
   if (path === '/contact') {
     renderContact();
   } else if (path === '/about') {
@@ -212,7 +212,8 @@ async function openTopic(id: string, signal: AbortSignal): Promise<void> {
   document.title = content.title + ' — Banking Rails to Digital Finance';
   const lab = id === 'bank-accounting' ? await import('./accounting/lab') : undefined;
   if (signal.aborted) return;
-  await renderModule(app, content, signal, lab?.mountLab);
+  if (lab) app.classList.add('accounting-topic');
+  await renderModule(app, content, signal, lab);
   if (signal.aborted) return;
   app.querySelector<HTMLElement>('#backBtn')!.addEventListener('click', () => navigate('/'));
 

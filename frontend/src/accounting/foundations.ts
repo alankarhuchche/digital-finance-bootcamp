@@ -47,7 +47,7 @@ export function firstDeposit(n: bigint): Lesson {
     min: 1n,
     max: 100000n,
     intro:
-      'Maya walks into Alder Bank with £1,000 in cash. She opens her first account. Follow the cash and the promise the bank makes in return.',
+      'Maya hands the teller £1,000. By the time she leaves, the drawer holds the cash and her account shows £1,000. What would you ask the branch to prove if those two records disagreed?',
     opening: state(
       { tellerCash: 0n, vaultCash: 0n, deposits: 0n },
       { wallet: 100000n, till: 0n, vaultRegister: 0n, maya: 0n }
@@ -89,7 +89,7 @@ export function firstDeposit(n: bigint): Lesson {
       event(
         'D01-match',
         'Reconcile deposit',
-        'The receipt names Maya. Her entry explains the credit to customer deposits. Open Reconciliation and enter a drawer count to see what the books alone can establish.',
+        'Start with receipt D01. Check whose account was credited, then count the drawer. Try a count of £980 in Reconciliation and see which check fails.',
         'D01 can be traced to the customer posting. A cash count from the drawer is separate evidence.'
       ),
     ],

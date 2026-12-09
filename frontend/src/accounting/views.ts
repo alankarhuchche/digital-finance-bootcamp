@@ -34,7 +34,8 @@ export function diagram(l: Lesson, b: State, s: State, e?: Event, animateMovemen
       const glow = m && (node.id === m.from || node.id === m.to);
       return (
         '<div class="la-node' +
-        (glow ? ' active' : '') + (glow && animateMovement ? ' arriving' : '') +
+        (glow ? ' active' : '') +
+        (glow && animateMovement ? ' arriving' : '') +
         '">' +
         drawing(node.icon, node.ref === 'wallet' && value(s, 'wallet') > 0n) +
         '<strong>' +
@@ -62,11 +63,8 @@ export function diagram(l: Lesson, b: State, s: State, e?: Event, animateMovemen
   const centre = (id: string) =>
     ((markers.findIndex((node) => node.id === id) + 0.5) * 100) / markers.length;
   const path = m ? ' style="--from:' + centre(m.from) + '%;--to:' + centre(m.to) + '%"' : '';
-  const transit = m
-    ? '<i aria-hidden="true" class="la-route"' +
-      path +
-      '></i>' +
-      (animateMovement ? '<i aria-hidden="true" class="la-transit"' + path + '></i>' : '')
+  const route = m
+    ? '<i aria-hidden="true" class="la-route' + (animateMovement ? ' revealed' : '') + '"' + path + '></i>'
     : '';
   const cashBooks = l.cashLocations
     ? '<div class="la-book-link"><div><span class="la-label">Customer subledger</span><strong>Maya’s account <b>' +
@@ -81,7 +79,7 @@ export function diagram(l: Lesson, b: State, s: State, e?: Event, animateMovemen
     '</span><span class="la-map-state">' +
     (e ? e.id : 'Opening') +
     '</span></figcaption><div class="la-nodes">' +
-    transit +
+    route +
     nodes +
     '</div><div class="la-flow' +
     (m ? ' moving' : '') +

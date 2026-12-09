@@ -27,7 +27,7 @@ export function lending(n: bigint): Lesson {
     min: 200n,
     max: 1000000n,
     intro:
-      'Alder grants Maya a loan. Nobody deposits a bag of notes. Watch what appears in her account, then follow the reserves when she spends it.',
+      'Alder approves a loan and credits Maya’s account. Then Maya pays someone at Beacon. Compare what Alder records when the loan is drawn with what it needs to settle the payment.',
     opening: state(
       {
         loan: 0n,
@@ -172,7 +172,7 @@ export function treasury(n: bigint, variant = 'standard'): Lesson {
     min: 100n,
     max: 100000n,
     intro:
-      'Maya sells sterling for dollars. The customer sees one exchange rate. Treasury sees an exposure it must price, fund and cover.',
+      'Maya agrees a sterling-to-dollar rate with Alder. The customer quote fixes how many dollars she gets. Use the Treasury steps to find out how much it costs Alder to cover the trade and what margin is left.',
     opening: state(
       {
         gbpFunds: 150000n,

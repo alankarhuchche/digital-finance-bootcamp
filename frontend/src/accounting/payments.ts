@@ -12,7 +12,7 @@ export function cashCycle(n: bigint): Lesson {
     min: 1n,
     max: 100000n,
     intro:
-      'Maya returns to the branch. She wants part of her balance in cash. How much will Alder still owe her once she takes the cash?',
+      'Maya comes back for cash. Before the teller opens the drawer, Alder owes her the full balance. After the payout, compare what Alder owes her with the cash the branch still holds.',
     opening: state(
       { tellerCash: 100000n, vaultCash: 0n, deposits: 100000n },
       { wallet: 0n, till: 100000n, vaultRegister: 0n, maya: 100000n }
@@ -115,7 +115,7 @@ export function within(n: bigint): Lesson {
     min: 1n,
     max: 100000n,
     intro:
-      'Maya pays Leo. They both bank with Alder. Leo can spend the credit even though the notes and coins stay where they are.',
+      'Maya and Leo both bank at Alder. When Maya pays Leo, the team can prove where the £100 went by checking the two customer accounts. Look at the deposit control to see what the bank owes in total.',
     opening: state(
       { tellerCash: 80000n, vaultCash: 20000n, deposits: 100000n },
       { till: 80000n, vaultRegister: 20000n, maya: 100000n, leo: 0n }
@@ -307,7 +307,7 @@ export function between(n: bigint): Lesson {
     min: 1n,
     max: 50000n,
     intro:
-      'Leo gives Maya his account at Beacon Bank. Alder can debit Maya itself. Paying Beacon requires an asset both banks accept.',
+      'Leo now gives Maya an account at Beacon. Alder can debit Maya as soon as it accepts the instruction in this example. Check the two banks’ reserve accounts before calling the payment settled.',
     opening: railOpening(),
     openingText:
       'Maya has £900 at Alder. Alder has £500 of reserves and Beacon has £200. The central bank owes each bank its reserve balance.',
@@ -356,7 +356,7 @@ export function exceptions(n: bigint, choice: string): Lesson {
     name: 'Failures & reconciliation',
     title: 'The missing confirmation',
     intro:
-      'Maya has been debited. Beacon’s confirmation never arrives. Try three possible outcomes for the same payment and inspect the payable after each decision.',
+      'Maya sees the debit, but the payments team has no settlement confirmation. Would you retry, refund or wait? Follow the payable and check what evidence makes each decision possible.',
     stages: railEvents(n, choice === 'late' ? 'late' : choice === 'refund' ? 'refund' : 'retry'),
     question: 'A payment timed out. What evidence permits a refund in this example?',
     choices: ['The timer expired', 'A linked, definitive rejection', 'The two daily totals agree'],

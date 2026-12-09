@@ -8,12 +8,20 @@ import { diagram, journals, balances, financials, tAccount, evidence } from './v
 import { sources } from './sources.ts';
 import { glyph } from './art.ts';
 
-export function mountLab(root: HTMLElement) {
-  const requested =
-    new URLSearchParams(location.search).get('chapter') ?? location.hash.replace('#chapter-', '');
+export function accountingChatContext(): string {
+  return course.map((chapter) => {
+    const lesson = chapter.build(chapter.start, 'retry');
+    return [lesson.title, lesson.intro, ...lesson.stages.map((stage) => stage.text), lesson.why].join(' ');
+  }).join('\n');
+}
+
+export function mountLab(root: HTMLElement, signal?: AbortSignal) {
+  const requestedChapter = () => location.hash.startsWith('#chapter-')
+    ? location.hash.slice('#chapter-'.length)
+    : new URLSearchParams(location.search).get('chapter');
   let ci = Math.max(
     0,
-    course.findIndex((c) => c.id === requested)
+    course.findIndex((c) => c.id === requestedChapter())
   );
   let amount = course[ci].start,
     cursor = 0,
@@ -37,7 +45,7 @@ export function mountLab(root: HTMLElement) {
   root.innerHTML = '<div class="accounting-lab"></div>';
   const shell = root.querySelector<HTMLElement>('.accounting-lab')!;
   const current = () => course[ci].build(amount, recovery);
-  function jump(index: number) {
+  function jump(index: number, updateUrl = true, historyMode: 'push' | 'replace' = 'push') {
     ci = index;
     amount = course[ci].start;
     cursor = 0;
@@ -53,10 +61,10 @@ export function mountLab(root: HTMLElement) {
     countsByStep.clear();
     wrongCustomer = false;
     const url = new URL(location.href);
-    if (url.protocol !== 'file:') {
+    if (updateUrl && url.protocol !== 'file:') {
       url.searchParams.set('chapter', course[ci].id);
       url.hash = '';
-      writeHistory(url, 'replace');
+      writeHistory(url, historyMode);
     }
   }
   let previousCursor = 0;
@@ -443,7 +451,7 @@ export function mountLab(root: HTMLElement) {
     else if (id === 'la-next') cursor++;
     else if (id === 'la-prev') cursor--;
     else if (id === 'la-reset' || id === 'la-again') {
-      jump(ci);
+      jump(ci, true, 'replace');
     } else if (data.lens) lens = data.lens;
     else if (data.answer !== undefined) answer = Number(data.answer);
     else if (id === 'la-edit') {
@@ -522,5 +530,12 @@ export function mountLab(root: HTMLElement) {
       input.focus();
     }
   });
+  window.addEventListener('hashchange', () => {
+    const index = course.findIndex((chapter) => chapter.id === requestedChapter());
+    if (index < 0 || index === ci) return;
+    jump(index, false);
+    render('la-heading');
+    shell.querySelector('#la-reader')?.scrollIntoView({ block: 'start' });
+  }, { signal });
   render();
 }

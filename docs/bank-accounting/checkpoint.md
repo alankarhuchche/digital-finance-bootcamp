@@ -1,6 +1,6 @@
 # Bank accounting lab · release checkpoint
 
-Verified 9 December 2026 against bootcamp main at fb50a2b. The implemented topic is `/topic/bank-accounting`. The homepage and topic search both lead to it. A chapter can open directly, for example `/topic/bank-accounting?chapter=exceptions`. All nine chapters run locally in the browser. The release is ready for maintainer review.
+Verified 9 December 2026 against the accounting follow-up to bootcamp main at f84bf03. The implemented topic is `/topic/bank-accounting`. The homepage and topic search both lead to it. A chapter can open directly, for example `/topic/bank-accounting?chapter=exceptions`. All nine chapters run locally in the browser. The lab uses the shared topic layout. Advancing a step highlights the route and account records. The scope of this checkpoint is maintainer review. Independent Finance and assistive-technology review remain open.
 
 ## What to review
 
