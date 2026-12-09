@@ -11,24 +11,25 @@ export function correspondent(n: bigint): Lesson {
     amount,
     currency: 'USD',
   });
-  const remit: Item = item('C-72', 'Alder settlement', 'Leo at Beacon', n);
-  const topup: Item = item('C-71', 'Alder funding', 'Alder settlement', funded);
-  const sweep: Item = item('C-73', 'Alder settlement', 'Alder funding', buffer);
+  const remit: Item = item('C-72', 'Sending bank settlement', 'Beneficiary at Receiving bank', n);
+  const topup: Item = item('C-71', 'Sending bank funding', 'Sending bank settlement', funded);
+  const sweep: Item = item('C-73', 'Sending bank settlement', 'Sending bank funding', buffer);
   return {
     id: 'correspondent',
-    name: 'Correspondent banking',
-    title: 'One account, two perspectives',
+    name: 'International USD payment',
+    title: 'Pay abroad through a Nostro',
     unit: 'USD',
     default: 40000n,
     min: 1n,
     max: 100000n,
     intro:
-      'Alder holds dollars at Beacon. Alder calls the account its Nostro, “ours with you”. Beacon calls the same account a Vostro, “yours with us”.',
+      'The customer is sending USD to a beneficiary overseas. The sending bank holds a dollar account at the overseas bank. That single account is a Nostro asset on one ledger and a Vostro liability on the other.',
     opening: state(
       {
         funding: 200000n,
         nostro: 0n,
         usdDeposits: 100000n,
+        usdRemittancePayable: 0n,
         aCap: 80000n,
         bFunds: 200000n,
         vFunding: 200000n,
@@ -42,20 +43,20 @@ export function correspondent(n: bigint): Lesson {
       ['funding', 'vFunding'],
     ],
     openingText:
-      'Beacon holds $2,000 for Alder in a funding account. The separate settlement account starts empty. The latest statements agree with both mirrors.',
+      'Receiving bank holds $2,000 for Sending bank in a funding account. The separate settlement account starts empty. The latest statements agree with both mirrors.',
     markers: [
       marker('fund', 'Funding Nostro', 'book', 'funding'),
       marker('settle', 'Settlement Nostro', 'book', 'nostro'),
-      marker('vostro', 'Beacon Vostro', 'bank', 'vostro'),
+      marker('vostro', 'Receiving bank Vostro', 'bank', 'vostro'),
     ],
     stages: [
       event(
         'C-71-fund',
         'Fund settlement',
-        'Alder moves ' +
+        'Sending bank moves ' +
           money(funded, 'USD') +
-          ' from funding to settlement at Beacon. This covers Maya’s payment plus a $400 buffer. Beacon transfers the liability between Alder’s two Vostros.',
-        'Beacon confirms the book transfer. Its periodic statement copy is still at the previous close.',
+          ' from funding to settlement at Receiving bank. This covers Customer’s payment plus a $400 buffer. Receiving bank transfers the liability between Sending bank’s two Vostros.',
+        'Receiving bank confirms the book transfer. Its periodic statement copy is still at the previous close.',
         {
           journals: [
             journal('alder', dr('nostro', funded), cr('funding', funded)),
@@ -68,32 +69,41 @@ export function correspondent(n: bigint): Lesson {
       event(
         'C-71-stmt',
         'Read statement',
-        'Beacon sends its account report. Alder matches the funding and settlement entries to the sweep instruction. Reading the report creates no additional cash asset.',
+        'Receiving bank sends its account report. Sending bank matches the funding and settlement entries to the sweep instruction. Reading the report creates no additional cash asset.',
         'Statement entry C-71 matched to the internal transfer, including parties, currency and amount.',
         {
           changes: [change('statement', funded), change('fundStmt', -funded)],
-          statementItems: [item('C-71', 'Alder funding', 'Alder settlement', funded)],
+          statementItems: [item('C-71', 'Sending bank funding', 'Sending bank settlement', funded)],
+        }
+      ),
+      event(
+        'C-72-debit',
+        'Debit customer',
+        'The sending bank debits the customer’s USD account and records an outgoing remittance payable. At this point the correspondent still owes the same Nostro balance and the beneficiary has received nothing.',
+        'Match the customer debit and instruction to the open payable. The external settlement entry is still outstanding.',
+        {
+          journals: [journal('alder', dr('usdDeposits', n), cr('usdRemittancePayable', n))],
+          changes: [change('mayaUSD', -n)],
         }
       ),
       event(
         'C-72-pay',
         'Pay beneficiary',
-        'Maya pays ' +
+        'The customer pays ' +
           money(n, 'USD') +
-          ' to Leo, who banks at Beacon. Beacon debits Alder’s external settlement account and credits Leo. Alder reduces both its Nostro asset and its deposit liability to Maya.',
+          ' to Beneficiary, who banks at Receiving bank. Receiving bank debits Sending bank’s external settlement account and credits Beneficiary. The sending bank credits its Nostro asset and debits the open remittance payable.',
         'Payment instruction and book confirmation received. The next account statement is outstanding.',
         {
           journals: [
-            journal('alder', dr('usdDeposits', n), cr('nostro', n)),
+            journal('alder', dr('usdRemittancePayable', n), cr('nostro', n)),
             journal('beacon', dr('vostro', n), cr('bUsdDeposits', n)),
           ],
-          changes: [change('mayaUSD', -n), change('leoUSD', n)],
+          changes: [change('leoUSD', n)],
           advice: remit,
-          mandate: recordTransfer('C-72', 'mayaUSD', 'leoUSD', n),
           scene: [
             marker('fund', 'Funding Nostro', 'book', 'funding'),
             marker('settle', 'Settlement Nostro', 'book', 'nostro'),
-            marker('leo', 'Leo at Beacon', 'person', 'leoUSD'),
+            marker('leo', 'Beneficiary at Receiving bank', 'person', 'leoUSD'),
           ],
           route: route('settle', 'leo', 'leoUSD', 'Beneficiary paid'),
         }
@@ -101,7 +111,7 @@ export function correspondent(n: bigint): Lesson {
       event(
         'C-73-sweep',
         'Sweep surplus',
-        'At the cut-off, Alder sweeps the remaining $400 from settlement back to funding. Beacon records the equal changes in its two liabilities to Alder.',
+        'At the cut-off, Sending bank sweeps the remaining $400 from settlement back to funding. Receiving bank records the equal changes in its two liabilities to Sending bank.',
         'Sweep identifier C-73 recorded on both books. No dollars were exchanged for sterling.',
         {
           journals: [
@@ -120,20 +130,20 @@ export function correspondent(n: bigint): Lesson {
         {
           changes: [change('statement', -funded), change('fundStmt', buffer)],
           statementItems: [
-            item('C-72', 'Alder settlement', 'Leo at Beacon', n),
-            item('C-73', 'Alder settlement', 'Alder funding', buffer),
+            item('C-72', 'Sending bank settlement', 'Beneficiary at Receiving bank', n),
+            item('C-73', 'Sending bank settlement', 'Sending bank funding', buffer),
           ],
         }
       ),
     ],
-    question: 'Alder’s Nostro shows $400 and Beacon confirms a $400 Vostro. How much can Alder use?',
+    question: 'Sending bank’s Nostro shows $400 and Receiving bank confirms a $400 Vostro. How much can Sending bank use?',
     choices: ['$800', '$400', '$0'],
     answer: 1,
-    why: 'One legal claim is visible from two sides. Beacon owes $400 to Alder. The internal GL mirror and statement copy do not add spending power.',
+    why: 'One legal claim is visible from two sides. Receiving bank owes $400 to Sending bank. The internal GL mirror and statement copy do not add spending power.',
     notes: [
       [
         'Actual account, mirror and statement',
-        'Beacon operates the external account and owes its balance to Alder. Alder’s GL records that receivable as its Nostro. The latest statement is evidence and may lag a confirmed booking. The three displays cannot be added.',
+        'Receiving bank operates the external account and owes its balance to Sending bank. Sending bank’s GL records that receivable as its Nostro. The latest statement is evidence and may lag a confirmed booking. The three displays cannot be added.',
       ],
       [
         'Funding, conversion and cash reporting',
@@ -157,7 +167,7 @@ export function digital(n: bigint): Lesson {
     min: 1n,
     max: 100000n,
     intro:
-      'Maya converts part of her deposit into bank-issued tokens and pays Leo. Then Leo buys an externally issued stablecoin. Follow the identity of the debtor.',
+      'The customer pays Beneficiary with a token issued by her bank. Later, Beneficiary buys a stablecoin from a different issuer. At each step, ask who owes Beneficiary and which record you would use to check his holding.',
     opening: state(
       { vaultCash: 100000n, deposits: 100000n, tokens: 0n, backing: 0n, coins: 0n },
       {
@@ -171,21 +181,21 @@ export function digital(n: bigint): Lesson {
       }
     ),
     openingText:
-      'Alder owes Maya £1,000 in an ordinary deposit. There are no deposit tokens or stablecoins outstanding in these books.',
+      'Sending bank owes Customer £1,000 in an ordinary deposit. There are no deposit tokens or stablecoins outstanding in these books.',
     markers: [
-      marker('maya', 'Maya’s deposit', 'person', 'maya'),
-      marker('tm', 'Maya’s tokens', 'coins', 'tMaya'),
-      marker('tl', 'Leo’s tokens', 'book', 'tLeo'),
+      marker('maya', 'Customer’s deposit', 'person', 'maya'),
+      marker('tm', 'Customer’s tokens', 'coins', 'tMaya'),
+      marker('tl', 'Beneficiary’s tokens', 'book', 'tLeo'),
     ],
     pairs: [['backing', 'issuerDeposit']],
     stages: [
       event(
         'T-91-issue',
         'Issue deposit tokens',
-        'Maya exchanges ' +
+        'Customer exchanges ' +
           money(n) +
-          ' of ordinary deposit for Alder-issued tokens. Alder moves its liability to a token omnibus account. The holder register allocates the same amount to Maya.',
-        'Ordinary deposit debit, omnibus credit and Maya’s token allocation agree.',
+          ' of ordinary deposit for Sending bank-issued tokens. Sending bank moves its liability to a token omnibus account. The holder register allocates the same amount to the customer.',
+        'Ordinary deposit debit, omnibus credit and Customer’s token allocation agree.',
         {
           journals: [journal('alder', dr('deposits', n), cr('tokens', n))],
           changes: [change('maya', -n), change('tMaya', n)],
@@ -196,7 +206,7 @@ export function digital(n: bigint): Lesson {
       event(
         'T-92-move',
         'Transfer tokens',
-        'Maya pays Leo in Alder tokens. The register transfers the holding. Alder’s total token liability remains unchanged and there is no reserve movement in this on-us model.',
+        'The customer pays Beneficiary in Sending bank tokens. The register transfers the holding. Sending bank’s total token liability remains unchanged and there is no reserve movement in this on-us model.',
         'A single transfer reference names both holders. The sum of their holdings equals the omnibus GL.',
         {
           changes: [change('tMaya', -n), change('tLeo', n)],
@@ -207,15 +217,15 @@ export function digital(n: bigint): Lesson {
       event(
         'T-93-redeem',
         'Extinguish tokens',
-        'Leo converts the tokens into an ordinary deposit. The tokens are extinguished and the bank moves the obligation from the omnibus GL to regular deposits.',
-        'Burn record, reduced omnibus and Leo’s deposit credit reconcile.',
+        'Beneficiary converts the tokens into an ordinary deposit. The tokens are extinguished and the bank moves the obligation from the omnibus GL to regular deposits.',
+        'Burn record, reduced omnibus and Beneficiary’s deposit credit reconcile.',
         {
           journals: [journal('alder', dr('tokens', n), cr('deposits', n))],
           changes: [change('tLeo', -n), change('leo', n)],
           mandate: recordTransfer('T-93', 'tLeo', 'leo', n),
           scene: [
-            marker('tl', 'Leo’s tokens', 'coins', 'tLeo'),
-            marker('leo', 'Leo’s deposit', 'person', 'leo'),
+            marker('tl', 'Beneficiary’s tokens', 'coins', 'tLeo'),
+            marker('leo', 'Beneficiary’s deposit', 'person', 'leo'),
             marker('omni', 'Bank omnibus', 'book', 'tokens'),
           ],
           route: route('tl', 'leo', 'leo', 'Tokens redeemed'),
@@ -224,8 +234,8 @@ export function digital(n: bigint): Lesson {
       event(
         'S-94-issue',
         'Buy a stablecoin',
-        'Leo pays the separate issuer from his Alder deposit. Alder credits the issuer’s deposit. The issuer receives a bank-deposit asset and owes redemption under this example’s contract.',
-        'Issuer backing deposit, units issued and Leo’s external holding match. Alder owes its depositor, the issuer.',
+        'Beneficiary pays the separate issuer from his Sending bank deposit. Sending bank credits the issuer’s deposit. The issuer receives a bank-deposit asset and owes redemption under this example’s contract.',
+        'Issuer backing deposit, units issued and Beneficiary’s external holding match. Sending bank owes its depositor, the issuer.',
         {
           journals: [
             journal('alder', dr('deposits', n), cr('deposits', n)),
@@ -234,9 +244,9 @@ export function digital(n: bigint): Lesson {
           changes: [change('leo', -n), change('issuerDeposit', n), change('sLeo', n)],
           mandate: recordTransfer('S-94', 'leo', 'issuerDeposit', n),
           scene: [
-            marker('leo', 'Leo’s deposit', 'person', 'leo'),
+            marker('leo', 'Beneficiary’s deposit', 'person', 'leo'),
             marker('issuer', 'Issuer backing', 'bank', 'backing'),
-            marker('coins', 'Leo’s stablecoins', 'coins', 'sLeo'),
+            marker('coins', 'Beneficiary’s stablecoins', 'coins', 'sLeo'),
           ],
           route: route('leo', 'issuer', 'backing', 'Issuer funded'),
         }
@@ -244,8 +254,8 @@ export function digital(n: bigint): Lesson {
       event(
         'S-95-redeem',
         'Redeem stablecoin',
-        'Under these illustrative at-par terms, Leo returns the units. The issuer extinguishes its obligation and pays Leo out of its Alder account.',
-        'Issuer liability and backing fall together. Leo holds an ordinary bank deposit again.',
+        'Under these illustrative at-par terms, Beneficiary returns the units. The issuer extinguishes its obligation and pays Beneficiary out of its Sending bank account.',
+        'Issuer liability and backing fall together. Beneficiary holds an ordinary bank deposit again.',
         {
           journals: [
             journal('alder', dr('deposits', n), cr('deposits', n)),
@@ -258,9 +268,9 @@ export function digital(n: bigint): Lesson {
       ),
     ],
     question: 'Who owes redemption on the external stablecoin in this contract?',
-    choices: ['The central bank', 'Alder because it holds the backing', 'The separate coin issuer'],
+    choices: ['The central bank', 'Sending bank because it holds the backing', 'The separate coin issuer'],
     answer: 2,
-    why: 'Alder owes the issuer its deposit. The coin issuer owes the eligible holder redemption under its own terms.',
+    why: 'Sending bank owes the issuer its deposit. The coin issuer owes the eligible holder redemption under its own terms.',
     notes: [
       [
         'Three different debtors',
@@ -272,7 +282,7 @@ export function digital(n: bigint): Lesson {
       ],
       [
         'Stablecoin terms and backing',
-        'This fictional GBP coin is redeemable at par by Leo and backed entirely by a deposit at Alder. Eligibility, reserve assets, price stability, creditor rights and redemption mechanics vary in practice. The example does not assume universal deposit protection.',
+        'This fictional GBP coin is redeemable at par by Beneficiary and backed entirely by a deposit at Sending bank. Eligibility, reserve assets, price stability, creditor rights and redemption mechanics vary in practice. The example does not assume universal deposit protection.',
       ],
     ],
     sources: ['tokens', 'money', 'ias32'],

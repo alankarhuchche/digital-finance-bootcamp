@@ -1,6 +1,6 @@
 # Bank accounting lab · release checkpoint
 
-Verified 9 December 2026 against bootcamp main at fb50a2b. The implemented topic is `/topic/bank-accounting`. The homepage and topic search both lead to it. A chapter can open directly, for example `/topic/bank-accounting?chapter=exceptions`. All nine chapters run locally in the browser. The release is ready for maintainer review.
+Verified 9 December 2026 against the accounting follow-up to bootcamp main at f84bf03. The implemented topic is `/topic/bank-accounting`. The homepage and topic search both lead to it. A chapter can open directly, for example `/topic/bank-accounting?chapter=exceptions`. All ten chapters run locally in the browser. The lab uses the shared topic layout. Advancing a step highlights the route and account records. The Faster Payments example uses a two-participant window to illustrate clearing receivables and payables, gross customer postings and net reserve settlement. The USD payment shows the remittance payable before Nostro settlement. The scope of this checkpoint is maintainer review. Independent Finance and assistive-technology review remain open.
 
 ## What to review
 
@@ -32,7 +32,7 @@ The accounting scenarios were reviewed against the [source register](research.md
 * The timeout separates the simulated books from what an operator can know. A retry needs proof tied to the original attempt and a new attempt number. Editing a chapter rewinds the simulation.
 * An evidence-only step can expose the most recent posting. Readers can compare balances with either the previous step or the chapter opening.
 * The mobile timeline uses a labelled selector. The cash language accommodates both notes and coins when someone enters an amount in pence.
-* The models use fixed, approved two-decimal GBP/USD examples with GBP reporting. The bank data is fictional. Fees, tax, full IFRS 9 impairment and yield measurement, changing valuation dates, multilateral net settlement, and bank-specific release rules sit outside these exercises.
+* The models use fixed, approved two-decimal GBP/USD examples with GBP reporting. The bank data is fictional. Fees, tax, full IFRS 9 impairment and yield measurement, changing valuation dates, production multilateral settlement, and bank-specific release rules sit outside these exercises.
 
 ## Resume development
 

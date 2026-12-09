@@ -27,7 +27,7 @@ export function lending(n: bigint): Lesson {
     min: 200n,
     max: 1000000n,
     intro:
-      'Alder grants Maya a loan. Nobody deposits a bag of notes. Watch what appears in her account, then follow the reserves when she spends it.',
+      'Sending bank approves a loan and credits Customer’s account. Then The customer pays someone at Receiving bank. Compare what Sending bank records when the loan is drawn with what it needs to settle the payment.',
     opening: state(
       {
         loan: 0n,
@@ -47,17 +47,17 @@ export function lending(n: bigint): Lesson {
     ),
     pairs: reservePairs,
     openingText:
-      'Maya already has £50. Alder holds £12,000 of reserves. None of the new loan has been drawn.',
+      'Customer already has £50. Sending bank holds £12,000 of reserves. None of the new loan has been drawn.',
     markers: [
-      marker('borrower', 'Maya', 'person', 'maya'),
-      marker('lender', 'Alder Bank', 'bank', 'loan'),
-      marker('recipient', 'Leo at Beacon', 'book', 'leoB'),
+      marker('borrower', 'Customer', 'person', 'maya'),
+      marker('lender', 'Sending bank', 'bank', 'loan'),
+      marker('recipient', 'Beneficiary at Receiving bank', 'book', 'leoB'),
     ],
     stages: [
       event(
         'L01-draw',
         'Draw the loan',
-        'Alder credits Maya with ' +
+        'Sending bank credits Customer with ' +
           money(n) +
           ' and records an equal claim for principal. Her deposit is new commercial bank money. Her deposit and her debt rise together. Her net wealth is unchanged at drawdown.',
         'Loan contract and drawdown agree to the new balance and borrower deposit.',
@@ -69,9 +69,9 @@ export function lending(n: bigint): Lesson {
       ),
       event(
         'L01-spend',
-        'Pay Leo',
-        'Maya spends the entire advance at Beacon. The loan remains on Alder’s books. Alder now needs reserves to settle the payment.',
-        'Customer debit, funded reserve transfer and Leo’s credit complete together in this simplified step.',
+        'Pay Beneficiary',
+        'Customer spends the entire advance at Receiving bank. The loan remains on Sending bank’s books. Sending bank now needs reserves to settle the payment.',
+        'Customer debit, funded reserve transfer and Beneficiary’s credit complete together in this simplified step.',
         {
           journals: [
             journal('alder', dr('deposits', n), cr('aRes', n)),
@@ -86,9 +86,9 @@ export function lending(n: bigint): Lesson {
       event(
         'L01-earn',
         'Receive earnings',
-        'Later Leo buys services from Maya for ' +
+        'Later Beneficiary buys services from Customer for ' +
           money(n) +
-          '. He pays from his Beacon account. This separate sale gives Maya a deposit she can use for repayment.',
+          '. He pays from his Receiving bank account. This separate sale gives Customer a deposit she can use for repayment.',
         'Second payment, incoming reserve credit and customer allocation carry a separate reference.',
         {
           journals: [
@@ -106,14 +106,14 @@ export function lending(n: bigint): Lesson {
         'Accrue interest',
         'One illustrative period earns 0.5% simple interest, or ' +
           money(interest) +
-          '. The bank records a receivable and income. Maya has yet to pay it.',
+          '. The bank records a receivable and income. Customer has yet to pay it.',
         'Contract rate applied to outstanding principal for one example period.',
         { journals: [journal('alder', dr('interestDue', interest), cr('interest', interest))] }
       ),
       event(
         'L01-principal',
         'Repay principal',
-        'Maya pays the principal from her deposit. Both the loan asset and deposit liability fall by ' +
+        'The customer pays the principal from her deposit. Both the loan asset and deposit liability fall by ' +
           money(n) +
           '. This extinguishes the deposit money used to repay principal.',
         'Principal receipt clears the outstanding loan balance.',
@@ -126,9 +126,9 @@ export function lending(n: bigint): Lesson {
       event(
         'L01-interest',
         'Pay interest',
-        'Maya uses part or all of her original £50 to pay ' +
+        'Customer uses part or all of her original £50 to pay ' +
           money(interest) +
-          ' of interest. The receivable clears. Alder already recognised the income at accrual.',
+          ' of interest. The receivable clears. Sending bank already recognised the income at accrual.',
         'Cash collection matches the interest receivable. No second interest income is booked.',
         {
           journals: [journal('alder', dr('deposits', interest), cr('interestDue', interest))],
@@ -137,8 +137,8 @@ export function lending(n: bigint): Lesson {
         }
       ),
     ],
-    question: 'When does Alder need reserves in this example?',
-    choices: ['At loan origination', 'When Maya pays Beacon', 'When interest accrues'],
+    question: 'When does Sending bank need reserves in this example?',
+    choices: ['At loan origination', 'When The customer pays Receiving bank', 'When interest accrues'],
     answer: 1,
     why: 'Creating an on-us deposit needs a loan posting. Paying an external bank requires a settlement asset or another agreed funding arrangement.',
     notes: [
@@ -172,7 +172,7 @@ export function treasury(n: bigint, variant = 'standard'): Lesson {
     min: 100n,
     max: 100000n,
     intro:
-      'Maya sells sterling for dollars. The customer sees one exchange rate. Treasury sees an exposure it must price, fund and cover.',
+      'Customer agrees a sterling-to-dollar rate with Sending bank. The customer quote fixes how many dollars she gets. Use the Treasury steps to find out how much it costs Sending bank to cover the trade and what margin is left.',
     opening: state(
       {
         gbpFunds: 150000n,
@@ -189,11 +189,11 @@ export function treasury(n: bigint, variant = 'standard'): Lesson {
     ),
     pairs: [],
     openingText:
-      'Alder has £1,500 of sterling funds, £500 of capital and a £1,000 deposit payable to Maya. Customer and bank dollar balances both start at zero.',
+      'Sending bank has £1,500 of sterling funds, £500 of capital and a £1,000 deposit payable to the customer. Customer and bank dollar balances both start at zero.',
     markers: [
-      marker('gbp', 'Maya’s sterling', 'person', 'maya'),
+      marker('gbp', 'Customer’s sterling', 'person', 'maya'),
       marker('desk', 'Treasury', 'market', 'usdFunds'),
-      marker('usd', 'Maya’s dollars', 'book', 'mayaUSD'),
+      marker('usd', 'Customer’s dollars', 'book', 'mayaUSD'),
     ],
     stages: [
       event(
@@ -209,9 +209,9 @@ export function treasury(n: bigint, variant = 'standard'): Lesson {
       event(
         'FX01-book',
         'Book exchange',
-        'Maya accepts. Her sterling claim falls and her dollar claim increases. At the market rate her new dollars cost ' +
+        'Customer accepts. Her sterling claim falls and her dollar claim increases. At the market rate her new dollars cost ' +
           money(cost) +
-          '. Alder books ' +
+          '. Sending bank books ' +
           money(margin) +
           ' of spot trading P&L and is short dollars.',
         'Accepted trade and the two customer currency records agree. Technical conversion accounts clear inside the booking.',
@@ -259,12 +259,12 @@ export function treasury(n: bigint, variant = 'standard'): Lesson {
           scene: [
             marker('gbp', 'Sterling funds', 'bank', 'gbpFunds'),
             marker('desk', 'Dollar funds', 'market', 'usdFunds'),
-            marker('usd', 'Maya’s dollars', 'book', 'mayaUSD'),
+            marker('usd', 'Customer’s dollars', 'book', 'mayaUSD'),
           ],
         }
       ),
     ],
-    question: 'Does the internal transfer price create more income for Alder?',
+    question: 'Does the internal transfer price create more income for Sending bank?',
     choices: ['Yes, another spread', 'Only if the desk hedges', 'No, it allocates the margin'],
     answer: 2,
     why: 'The two desks belong to one bank. External execution, valuation, costs and the applicable accounting policy determine reported P&L.',

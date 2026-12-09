@@ -2,7 +2,7 @@ import { cr, dr, change, event, journal, marker, money, recordTransfer, route, s
 import type { Lesson } from './model.ts';
 
 export const cashMap = [
-  marker('person', 'Maya', 'person', 'wallet'),
+  marker('person', 'Customer', 'person', 'wallet'),
   marker('drawer', 'Teller drawer', 'drawer', 'till'),
   marker('safe', 'Branch vault', 'vault', 'vaultRegister'),
 ];
@@ -10,7 +10,7 @@ export const cashLocations = ['till', 'vaultRegister'];
 export const fundamentals: [string, string][] = [
   [
     'Asset and liability',
-    'An asset is a resource the bank controls. Cash on hand can fund a withdrawal. A liability is an obligation. Maya can require the bank to pay her or someone she names. Her positive balance is her asset and the bank’s liability.',
+    'An asset is a resource the bank controls. Cash on hand can fund a withdrawal. A liability is an obligation. Customer can require the bank to pay her or someone she names. Her positive balance is her asset and the bank’s liability.',
   ],
   [
     'Equity, income and expenses',
@@ -18,7 +18,7 @@ export const fundamentals: [string, string][] = [
   ],
   [
     'Debit and credit',
-    'Debit is the left side of an account and credit the right. Assets and expenses increase on the left. Liabilities, equity and income increase on the right. A credit on Maya’s statement increases what her bank owes her.',
+    'Debit is the left side of an account and credit the right. Assets and expenses increase on the left. Liabilities, equity and income increase on the right. A credit on Customer’s statement increases what her bank owes her.',
   ],
   [
     'Journal, general ledger and subledger',
@@ -26,11 +26,11 @@ export const fundamentals: [string, string][] = [
   ],
   [
     'How can two accounts both go up?',
-    'Alder receives a physical asset and promises to repay Maya. The cash GL starts at zero and takes a debit. The deposit liability takes a credit. There is no earlier customer account to charge for the cash she brought in.',
+    'Sending bank receives a physical asset and promises to repay Customer. The cash GL starts at zero and takes a debit. The deposit liability takes a credit. There is no earlier customer account to charge for the cash she brought in.',
   ],
   [
     'How would a ledger API book this?',
-    'Both posting lines need valid account identifiers. In a ledger that calls this a transfer, the debit account is teller cash and the credit account is customer deposits. The debit increases the bank’s cash. The credit increases its debt to Maya. If a separate core sends a summary to Finance, the customer entry still needs a traceable link to the GL journal.',
+    'Both posting lines need valid account identifiers. In a ledger that calls this a transfer, the debit account is teller cash and the credit account is customer deposits. The debit increases the bank’s cash. The credit increases its debt to the customer. If a separate core sends a summary to Finance, the customer entry still needs a traceable link to the GL journal.',
   ],
   [
     'Trial balance and balance sheet',
@@ -47,7 +47,7 @@ export function firstDeposit(n: bigint): Lesson {
     min: 1n,
     max: 100000n,
     intro:
-      'Maya walks into Alder Bank with £1,000 in cash. She opens her first account. Follow the cash and the promise the bank makes in return.',
+      'A customer hands the teller £1,000. By the time she leaves, the drawer holds the cash and her account shows £1,000. What would you ask the branch to prove if those two records disagreed?',
     opening: state(
       { tellerCash: 0n, vaultCash: 0n, deposits: 0n },
       { wallet: 100000n, till: 0n, vaultRegister: 0n, maya: 0n }
@@ -56,12 +56,12 @@ export function firstDeposit(n: bigint): Lesson {
     markers: cashMap,
     cashLocations,
     openingText:
-      'Maya owns the cash in her hand. The branch has received nothing. The teller drawer, branch vault and bank accounts in this example start at zero.',
+      'Customer owns the cash in her hand. The branch has received nothing. The teller drawer, branch vault and bank accounts in this example start at zero.',
     stages: [
       event(
         'D01-open',
         'Open account',
-        'The teller creates Maya’s customer record. Opening an empty account changes neither the bank’s assets nor its obligations.',
+        'The teller creates Customer’s customer record. Opening an empty account changes neither the bank’s assets nor its obligations.',
         'Account application and customer identifier recorded. No value posted.'
       ),
       event(
@@ -69,8 +69,8 @@ export function firstDeposit(n: bigint): Lesson {
         'Accept cash',
         'The teller accepts ' +
           money(n) +
-          ' into the drawer. Alder debits its teller cash asset and credits its deposit liability to Maya. The notes and coins stay in the drawer.',
-        'Counter receipt D01 names Maya and Teller 01. Compare the receipt with the customer posting below.',
+          ' into the drawer. Sending bank debits its teller cash asset and credits its deposit liability to the customer. The notes and coins stay in the drawer.',
+        'Counter receipt D01 names Customer and Teller 01. Compare the receipt with the customer posting below.',
         {
           journals: [journal('alder', dr('tellerCash', n), cr('deposits', n))],
           changes: [change('wallet', -n), change('till', n), change('maya', n)],
@@ -89,14 +89,14 @@ export function firstDeposit(n: bigint): Lesson {
       event(
         'D01-match',
         'Reconcile deposit',
-        'The receipt names Maya. Her entry explains the credit to customer deposits. Open Reconciliation and enter a drawer count to see what the books alone can establish.',
+        'Start with receipt D01. Check whose account was credited, then count the drawer. Try a count of £980 in Reconciliation and see which check fails.',
         'D01 can be traced to the customer posting. A cash count from the drawer is separate evidence.'
       ),
     ],
-    question: 'After the deposit, how much profit has Alder earned?',
-    choices: ['The amount deposited', '£0', 'Half the deposit'],
-    answer: 1,
-    why: 'Alder controls more cash and owes exactly as much to Maya. There is no fee or interest in this transaction.',
+    question: 'Which balances rise when the bank accepts the cash?',
+    choices: ['Cash on hand and customer deposits', 'Cash on hand and fee income', 'Customer deposits and central bank reserves'],
+    answer: 0,
+    why: 'The bank debits cash on hand and credits its liability to the customer. The customer subledger identifies whose balance increased.',
     notes: fundamentals,
     sources: ['flexcube', 'mambu', 'transferApi', 'cashControls', 'framework', 'ias32', 'm4', 'trial'],
   };

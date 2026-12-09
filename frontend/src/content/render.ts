@@ -33,7 +33,10 @@ function formatTopicDate(iso: string): string {
   return `${d} ${months[m - 1]} ${y}`;
 }
 
-export async function renderModule(container: HTMLElement, mod: ModuleContent, signal: AbortSignal): Promise<void> {
+export async function renderModule(container: HTMLElement, mod: ModuleContent, signal: AbortSignal, custom?: {
+  mountLab: (body: HTMLElement, signal: AbortSignal) => void;
+  accountingChatContext: () => string;
+}): Promise<void> {
   // Apply or remove wide layout class before rendering
   container.classList.toggle('topic-layout-wide', mod.layout === 'wide');
 
@@ -89,7 +92,8 @@ export async function renderModule(container: HTMLElement, mod: ModuleContent, s
   // Once a topic starts using chapter headings, block headings inside chapters drop to h3.
   let inChapter = false;
   const headings = new Map(topicSections(mod.blocks).map(section => [section.index, section.id]));
-  for (const [index, block] of mod.blocks.entries()) {
+  custom?.mountLab(body, signal);
+  for (const [index, block] of (custom ? [] : mod.blocks).entries()) {
     if (block.kind === 'chapter') inChapter = true;
     const section = document.createElement('section');
     section.className = 'block';
@@ -141,7 +145,7 @@ export async function renderModule(container: HTMLElement, mod: ModuleContent, s
     });
   });
 
-  renderChatWidget(container, mod.id, mod.title, mod.blocks, {
+  renderChatWidget(container, mod.id, mod.title, custom ? [{ kind: 'text', body: custom.accountingChatContext() }] : mod.blocks, {
     serverContext: mod.chat?.context === 'server',
     suggestions: mod.chat?.suggestions,
   });

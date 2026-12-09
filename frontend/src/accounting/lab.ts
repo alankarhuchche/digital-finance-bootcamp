@@ -3,17 +3,25 @@ import { writeHistory } from '../utils/navigation.ts';
 import { course } from './course.ts';
 import { accounts, bookNames, money, decimal, parseAmount, symbol, value } from './model.ts';
 import type { Book } from './model.ts';
-import { replay, report } from './engine.ts';
+import { replay } from './engine.ts';
 import { diagram, journals, balances, financials, tAccount, evidence } from './views.ts';
 import { sources } from './sources.ts';
-import { heroArt, glyph } from './art.ts';
+import { glyph } from './art.ts';
 
-export function mountLab(root: HTMLElement, goHome?: () => void) {
-  const requested =
-    new URLSearchParams(location.search).get('chapter') ?? location.hash.replace('#chapter-', '');
+export function accountingChatContext(): string {
+  return course.map((chapter) => {
+    const lesson = chapter.build(chapter.start, 'retry');
+    return [lesson.title, lesson.intro, ...lesson.stages.map((stage) => stage.text), lesson.why].join(' ');
+  }).join('\n');
+}
+
+export function mountLab(root: HTMLElement, signal?: AbortSignal) {
+  const requestedChapter = () => location.hash.startsWith('#chapter-')
+    ? location.hash.slice('#chapter-'.length)
+    : new URLSearchParams(location.search).get('chapter');
   let ci = Math.max(
     0,
-    course.findIndex((c) => c.id === requested)
+    course.findIndex((c) => c.id === requestedChapter())
   );
   let amount = course[ci].start,
     cursor = 0,
@@ -37,7 +45,7 @@ export function mountLab(root: HTMLElement, goHome?: () => void) {
   root.innerHTML = '<div class="accounting-lab"></div>';
   const shell = root.querySelector<HTMLElement>('.accounting-lab')!;
   const current = () => course[ci].build(amount, recovery);
-  function jump(index: number) {
+  function jump(index: number, updateUrl = true, historyMode: 'push' | 'replace' = 'push') {
     ci = index;
     amount = course[ci].start;
     cursor = 0;
@@ -53,13 +61,18 @@ export function mountLab(root: HTMLElement, goHome?: () => void) {
     countsByStep.clear();
     wrongCustomer = false;
     const url = new URL(location.href);
-    if (url.protocol !== 'file:') {
+    if (updateUrl && url.protocol !== 'file:') {
       url.searchParams.set('chapter', course[ci].id);
       url.hash = '';
-      writeHistory(url, 'replace');
+      writeHistory(url, historyMode);
     }
   }
+  let previousCursor = 0;
+  let previousChapter = ci;
   function render(focus?: string) {
+    const animateMovement = ci === previousChapter && cursor > previousCursor;
+    previousCursor = cursor;
+    previousChapter = ci;
     const l = current(),
       s = replay(l, cursor),
       b = replay(l, Math.max(cursor - 1, 0)),
@@ -145,8 +158,13 @@ export function mountLab(root: HTMLElement, goHome?: () => void) {
     if (lens === 'journal') {
       const previousPosting =
         e && !e.journals.length ? s.history.findLast((h) => h.journals.length > 0) : undefined;
+      const firstPosting = !previousPosting && !e?.journals.length && l.cashLocations
+        ? l.stages.find((stage) => stage.journals.length > 0)
+        : undefined;
       view =
-        journals(e) +
+        (firstPosting
+          ? '<p class="la-hint">Upcoming journal · ' + firstPosting.title + ' · not yet posted</p>' + journals(firstPosting)
+          : journals(e, b, s)) +
         (previousPosting
           ? detail(
               'last-journal',
@@ -160,30 +178,12 @@ export function mountLab(root: HTMLElement, goHome?: () => void) {
     if (lens === 'reports') view = compareControls + financials(compareBase, s, selectedBook);
     if (lens === 'checks')
       view = evidence(l, s, e, fault, countsByStep.get(cursor) ?? {}, wrongCustomer);
-    const publicMoney = value(s, 'wallet') + value(s, 'maya');
     const dollarPosition = value(s, 'usdFunds') - value(s, 'usdDeposits');
     const exposure =
       '<div class="la-public"><b>Net dollar position ' +
       money(dollarPosition, 'USD') +
       '</b><span>Dollar settlement assets less customer dollar deposits.</span></div>';
-    const outcome =
-      l.id === 'fundamentals'
-        ? '<div class="la-public"><b>Maya can spend ' +
-          money(publicMoney) +
-          '</b><span>' +
-          money(value(s, 'wallet')) +
-          ' in cash + ' +
-          money(value(s, 'maya')) +
-          ' on deposit. ' +
-          (cursor >= 2
-            ? 'The deposit replaces cash in public hands. Net new money £0. Alder earns ' +
-              money(report(s, 'alder').profit) +
-              '.'
-            : 'Both forms count as her money.') +
-          '</span></div>'
-        : l.id === 'fx'
-          ? exposure
-          : '';
+    const outcome = l.id === 'fx' ? exposure : '';
     const choices = l.choices
       .map(
         (x, i) =>
@@ -213,16 +213,7 @@ export function mountLab(root: HTMLElement, goHome?: () => void) {
       })
       .join('');
     shell.innerHTML =
-      '<header class="la-top"><div><a class="la-brand" ' +
-      (goHome ? 'href="/" id="la-home"' : 'href="#la-start"') +
-      '>' +
-      glyph('logo') +
-      '<span>Banking Rails <i>/</i> Digital Finance</span></a><a href="#la-sources" class="la-source-link">' +
-      glyph('sources') +
-      'Sources</a></div></header>' +
-      '<div class="la-wrap"><header class="la-hero" id="la-start"><div><div class="la-kicker"><i></i> Interactive field guide</div><h1>How bank <em>accounting</em> works</h1><p>Follow the cash, the customer’s claim and the entries the bank records.</p></div>' +
-      heroArt() +
-      '</header>' +
+      '<div class="la-wrap"><a href="#la-sources" class="la-source-link">Sources</a>' +
       '<div class="la-layout"><aside class="la-side" aria-label="Chapters"><button id="la-menu" type="button" aria-expanded="' +
       chapterMenu +
       '">' +
@@ -284,7 +275,6 @@ export function mountLab(root: HTMLElement, goHome?: () => void) {
             .join('') +
           '</select></label>'
         : '') +
-      diagram(l, b, s, e) +
       '<div class="la-play"><button type="button" class="la-round" id="la-prev" aria-label="Previous step" ' +
       (cursor === 0 ? 'disabled' : '') +
       '>' +
@@ -351,7 +341,7 @@ export function mountLab(root: HTMLElement, goHome?: () => void) {
       '</p>' +
       outcome +
       '</div>' +
-      '<div class="la-inspect"><h3>Inspect the books</h3><div class="la-tabs" role="group" aria-label="Accounting views">' +
+      '<div class="la-inspect"><h3>General ledger and controls</h3><div class="la-tabs" role="group" aria-label="Accounting views">' +
       tabs
         .map(
           ([k, t]) =>
@@ -369,6 +359,7 @@ export function mountLab(root: HTMLElement, goHome?: () => void) {
       '</div><div class="la-panel">' +
       view +
       '</div></div>' +
+      diagram(l, b, s, e, animateMovement) +
       detail(
         'history',
         'Transaction history · ' + s.history.length,
@@ -424,11 +415,6 @@ export function mountLab(root: HTMLElement, goHome?: () => void) {
     if (!target) return;
     const id = target.id,
       data = target.dataset;
-    if (id === 'la-home' && goHome && !(e.ctrlKey || e.metaKey || e.shiftKey || e.altKey)) {
-      e.preventDefault();
-      goHome();
-      return;
-    }
     if (target.matches('.la-source-link')) {
       e.preventDefault();
       shell.querySelector<HTMLElement>('#la-sources')?.focus();
@@ -452,7 +438,7 @@ export function mountLab(root: HTMLElement, goHome?: () => void) {
     else if (id === 'la-next') cursor++;
     else if (id === 'la-prev') cursor--;
     else if (id === 'la-reset' || id === 'la-again') {
-      jump(ci);
+      jump(ci, true, 'replace');
     } else if (data.lens) lens = data.lens;
     else if (data.answer !== undefined) answer = Number(data.answer);
     else if (id === 'la-edit') {
@@ -531,5 +517,12 @@ export function mountLab(root: HTMLElement, goHome?: () => void) {
       input.focus();
     }
   });
+  window.addEventListener('hashchange', () => {
+    const index = course.findIndex((chapter) => chapter.id === requestedChapter());
+    if (index < 0 || index === ci) return;
+    jump(index, false);
+    render('la-heading');
+    shell.querySelector('#la-reader')?.scrollIntoView({ block: 'start' });
+  }, { signal });
   render();
 }

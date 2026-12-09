@@ -25,7 +25,7 @@ export const classLabel = (id: string) =>
       '</span>'
     : '<span class="la-class detail">Detail</span>';
 const native = (s: State, id: string) => money(value(s, id), definition(id).currency);
-export function diagram(l: Lesson, b: State, s: State, e?: Event) {
+export function diagram(l: Lesson, b: State, s: State, e?: Event, animateMovement = false) {
   const m = movement(b, s, e);
   const markers = s.history.findLast((step) => step.scene)?.scene ?? l.markers;
   const nodes = markers
@@ -35,6 +35,7 @@ export function diagram(l: Lesson, b: State, s: State, e?: Event) {
       return (
         '<div class="la-node' +
         (glow ? ' active' : '') +
+        (glow && animateMovement ? ' arriving' : '') +
         '">' +
         drawing(node.icon, node.ref === 'wallet' && value(s, 'wallet') > 0n) +
         '<strong>' +
@@ -62,19 +63,15 @@ export function diagram(l: Lesson, b: State, s: State, e?: Event) {
   const centre = (id: string) =>
     ((markers.findIndex((node) => node.id === id) + 0.5) * 100) / markers.length;
   const path = m ? ' style="--from:' + centre(m.from) + '%;--to:' + centre(m.to) + '%"' : '';
-  const transit = m
-    ? '<i aria-hidden="true" class="la-route"' +
-      path +
-      '></i><i aria-hidden="true" class="la-transit"' +
-      path +
-      '></i>'
+  const route = m
+    ? '<i aria-hidden="true" class="la-route' + (animateMovement ? ' revealed' : '') + '"' + path + '></i>'
     : '';
   const cashBooks = l.cashLocations
-    ? '<div class="la-book-link"><div><span class="la-label">Customer subledger</span><strong>Maya’s account <b>' +
+    ? '<div class="la-book-link"><div><span class="la-label">Customer subledger</span><strong>Customer’s account <b>' +
       native(s, 'maya') +
       '</b></strong></div><div><span class="la-label">Bank general ledger</span><strong>Customer deposits <b>' +
       native(s, 'deposits') +
-      '</b></strong></div><p>Maya’s balance is included in the deposit control. Both records describe the same obligation.</p></div>'
+      '</b></strong></div><p>Customer’s balance is included in the deposit control. Both records describe the same obligation.</p></div>'
     : '';
   return (
     '<figure class="la-map"><figcaption><span class="la-label">' +
@@ -82,7 +79,7 @@ export function diagram(l: Lesson, b: State, s: State, e?: Event) {
     '</span><span class="la-map-state">' +
     (e ? e.id : 'Opening') +
     '</span></figcaption><div class="la-nodes">' +
-    transit +
+    route +
     nodes +
     '</div><div class="la-flow' +
     (m ? ' moving' : '') +
@@ -115,7 +112,7 @@ function table(head: string[], rows: string[][], caption: string) {
   );
 }
 const signed = (n: bigint, id: string) => (n > 0n ? '+' : '') + money(n, definition(id).currency);
-export function journals(e?: Event) {
+export function journals(e?: Event, before?: State, after?: State) {
   if (!e?.journals.length)
     return (
       '<p class="la-empty">' +
@@ -145,6 +142,7 @@ export function journals(e?: Event) {
         classLabel(l.account),
         l.side === 'Dr' ? money(l.amount, accounts[l.account].currency) : '—',
         l.side === 'Cr' ? money(l.amount, accounts[l.account].currency) : '—',
+        ...(before && after ? [native(before, l.account), native(after, l.account)] : []),
         ...(multi ? [l.side + ' ' + money(reporting(l.amount, accounts[l.account].currency))] : []),
       ]);
       return (
@@ -152,7 +150,7 @@ export function journals(e?: Event) {
         bookNames[j.book] +
         ' · General ledger</h4>' +
         table(
-          ['Account', 'Class', 'Debit', 'Credit', ...(multi ? ['Booked GBP'] : [])],
+          ['Account', 'Class', 'Debit', 'Credit', ...(before && after ? ['Before step', 'After step'] : []), ...(multi ? ['Booked GBP'] : [])],
           rows,
           'Journal for ' + bookNames[j.book]
         )
@@ -364,8 +362,8 @@ export function evidence(
 }
 export function mismatch(fault: string) {
   const refs: Item[] = [
-    { ref: 'P-41', from: 'Maya', to: 'Leo', amount: 4000n, currency: 'GBP' },
-    { ref: 'P-42', from: 'Maya', to: 'Ana', amount: 6000n, currency: 'GBP' },
+    { ref: 'P-41', from: 'Customer', to: 'Beneficiary', amount: 4000n, currency: 'GBP' },
+    { ref: 'P-42', from: 'Customer', to: 'Ana', amount: 6000n, currency: 'GBP' },
   ];
   const actual = refs.map((x) => ({ ...x }));
   if (fault === 'amount') {
@@ -444,7 +442,7 @@ function branchEvidence(
       ? (canChangeExtract
           ? '<label class="la-field">Customer posting extract <select id="la-cash-sample"><option value="posted">As posted</option><option value="other" ' +
             (wrongCustomer ? 'selected' : '') +
-            '>Example error · credited to Leo</option></select></label>'
+            '>Example error · credited to Beneficiary</option></select></label>'
           : '') +
         table(
           ['Ticket / location', 'Counter voucher', 'Customer posting', 'Check'],
@@ -452,7 +450,7 @@ function branchEvidence(
           'Cash voucher matched to customer detail'
         ) +
         (canChangeExtract && wrongCustomer
-          ? '<p class="la-check-status warn">The amount still agrees with the cash and deposit control totals. The voucher names Maya and the sample extract credits Leo. Changing this sample leaves the booked journal intact.</p>'
+          ? '<p class="la-check-status warn">The amount still agrees with the cash and deposit control totals. The voucher names Customer and the sample extract credits Beneficiary. Changing this sample leaves the booked journal intact.</p>'
           : '')
       : '<p class="la-hint">The first counter voucher appears when cash changes hands.</p>');
   const locations = l.cashLocations!.filter(
@@ -500,7 +498,7 @@ function branchEvidence(
       '">' +
       result +
       (diff !== undefined && diff !== 0n
-        ? ' Recount and investigate. Maya’s balance stays as booked.'
+        ? ' Recount and investigate. Customer’s balance stays as booked.'
         : '') +
       '</p></section>'
     );

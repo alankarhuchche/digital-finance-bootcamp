@@ -1,4 +1,5 @@
 export const sources: Record<string, [string, string, string]> = {
+  fps: ['Bank of England', 'Payment and settlement', 'https://www.bankofengland.co.uk/payment-and-settlement/'],
   transferApi: [
     'TigerBeetle',
     'Account types and cash deposit postings in a ledger API',
