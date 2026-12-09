@@ -6,9 +6,9 @@ import type { Book } from './model.ts';
 import { replay, report } from './engine.ts';
 import { diagram, journals, balances, financials, tAccount, evidence } from './views.ts';
 import { sources } from './sources.ts';
-import { heroArt, glyph } from './art.ts';
+import { glyph } from './art.ts';
 
-export function mountLab(root: HTMLElement, goHome?: () => void) {
+export function mountLab(root: HTMLElement) {
   const requested =
     new URLSearchParams(location.search).get('chapter') ?? location.hash.replace('#chapter-', '');
   let ci = Math.max(
@@ -59,7 +59,12 @@ export function mountLab(root: HTMLElement, goHome?: () => void) {
       writeHistory(url, 'replace');
     }
   }
+  let previousCursor = 0;
+  let previousChapter = ci;
   function render(focus?: string) {
+    const animateMovement = ci === previousChapter && cursor > previousCursor;
+    previousCursor = cursor;
+    previousChapter = ci;
     const l = current(),
       s = replay(l, cursor),
       b = replay(l, Math.max(cursor - 1, 0)),
@@ -213,16 +218,7 @@ export function mountLab(root: HTMLElement, goHome?: () => void) {
       })
       .join('');
     shell.innerHTML =
-      '<header class="la-top"><div><a class="la-brand" ' +
-      (goHome ? 'href="/" id="la-home"' : 'href="#la-start"') +
-      '>' +
-      glyph('logo') +
-      '<span>Banking Rails <i>/</i> Digital Finance</span></a><a href="#la-sources" class="la-source-link">' +
-      glyph('sources') +
-      'Sources</a></div></header>' +
-      '<div class="la-wrap"><header class="la-hero" id="la-start"><div><div class="la-kicker"><i></i> Interactive field guide</div><h1>How bank <em>accounting</em> works</h1><p>Follow the cash, the customer’s claim and the entries the bank records.</p></div>' +
-      heroArt() +
-      '</header>' +
+      '<div class="la-wrap"><a href="#la-sources" class="la-source-link">Sources</a>' +
       '<div class="la-layout"><aside class="la-side" aria-label="Chapters"><button id="la-menu" type="button" aria-expanded="' +
       chapterMenu +
       '">' +
@@ -284,7 +280,7 @@ export function mountLab(root: HTMLElement, goHome?: () => void) {
             .join('') +
           '</select></label>'
         : '') +
-      diagram(l, b, s, e) +
+      diagram(l, b, s, e, animateMovement) +
       '<div class="la-play"><button type="button" class="la-round" id="la-prev" aria-label="Previous step" ' +
       (cursor === 0 ? 'disabled' : '') +
       '>' +
@@ -424,11 +420,6 @@ export function mountLab(root: HTMLElement, goHome?: () => void) {
     if (!target) return;
     const id = target.id,
       data = target.dataset;
-    if (id === 'la-home' && goHome && !(e.ctrlKey || e.metaKey || e.shiftKey || e.altKey)) {
-      e.preventDefault();
-      goHome();
-      return;
-    }
     if (target.matches('.la-source-link')) {
       e.preventDefault();
       shell.querySelector<HTMLElement>('#la-sources')?.focus();

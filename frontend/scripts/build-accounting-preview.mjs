@@ -1,4 +1,4 @@
-import { writeFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
 import { build } from 'vite';
@@ -20,12 +20,14 @@ const result = await build({
 });
 const files = (Array.isArray(result) ? result[0] : result).output;
 const js = files.find((f) => f.type === 'chunk').code.replaceAll('</script', '<\\/script');
+const siteCss = await readFile(resolve(root, 'src/style.css'), 'utf8');
 const css = files.find((f) => f.type === 'asset' && f.fileName.endsWith('.css')).source;
 await writeFile(
   resolve(output),
-  '<!doctype html><html lang="en-GB"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>How bank accounting works | Banking Rails</title><style>body{margin:0}' +
+  '<!doctype html><html lang="en-GB"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>How bank accounting works | Banking Rails</title><style>' +
+    siteCss +
     css +
-    '</style><main id="app"></main><script>' +
+    '</style><main id="app" class="topic-layout-wide"><header class="topic-header"><span class="eyebrow">Today’s rails</span><h1>How bank accounting works</h1></header><div id="topicBody"></div></main><script>' +
     js +
-    ';AccountingPreview.mountLab(document.getElementById("app"));</script></html>'
+    ';AccountingPreview.mountLab(document.getElementById("topicBody"));</script></html>'
 );

@@ -25,7 +25,7 @@ export const classLabel = (id: string) =>
       '</span>'
     : '<span class="la-class detail">Detail</span>';
 const native = (s: State, id: string) => money(value(s, id), definition(id).currency);
-export function diagram(l: Lesson, b: State, s: State, e?: Event) {
+export function diagram(l: Lesson, b: State, s: State, e?: Event, animateMovement = false) {
   const m = movement(b, s, e);
   const markers = s.history.findLast((step) => step.scene)?.scene ?? l.markers;
   const nodes = markers
@@ -34,7 +34,7 @@ export function diagram(l: Lesson, b: State, s: State, e?: Event) {
       const glow = m && (node.id === m.from || node.id === m.to);
       return (
         '<div class="la-node' +
-        (glow ? ' active' : '') +
+        (glow ? ' active' : '') + (glow && animateMovement ? ' arriving' : '') +
         '">' +
         drawing(node.icon, node.ref === 'wallet' && value(s, 'wallet') > 0n) +
         '<strong>' +
@@ -65,9 +65,8 @@ export function diagram(l: Lesson, b: State, s: State, e?: Event) {
   const transit = m
     ? '<i aria-hidden="true" class="la-route"' +
       path +
-      '></i><i aria-hidden="true" class="la-transit"' +
-      path +
-      '></i>'
+      '></i>' +
+      (animateMovement ? '<i aria-hidden="true" class="la-transit"' + path + '></i>' : '')
     : '';
   const cashBooks = l.cashLocations
     ? '<div class="la-book-link"><div><span class="la-label">Customer subledger</span><strong>Maya’s account <b>' +

@@ -210,15 +210,11 @@ async function openTopic(id: string, signal: AbortSignal): Promise<void> {
     return;
   }
   document.title = content.title + ' — Banking Rails to Digital Finance';
-  if (id === 'bank-accounting') {
-    const { mountLab } = await import('./accounting/lab');
-    if (signal.aborted) return;
-    mountLab(app, () => navigate('/'));
-  } else {
-    await renderModule(app, content, signal);
-    if (signal.aborted) return;
-    app.querySelector<HTMLElement>('#backBtn')!.addEventListener('click', () => navigate('/'));
-  }
+  const lab = id === 'bank-accounting' ? await import('./accounting/lab') : undefined;
+  if (signal.aborted) return;
+  await renderModule(app, content, signal, lab?.mountLab);
+  if (signal.aborted) return;
+  app.querySelector<HTMLElement>('#backBtn')!.addEventListener('click', () => navigate('/'));
 
   if (learningTopics.some(topic => topic.id === id)) {
     const footer = document.createElement('div');

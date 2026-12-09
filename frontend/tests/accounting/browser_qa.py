@@ -41,6 +41,9 @@ def run(args):
         el(".topic-card[data-id='bank-accounting']").click()
         el("#la-heading").wait_for()
         assert page.url.endswith(TOPIC)
+        assert el(".sidebar").is_visible()
+        assert el(".topic-header h1").inner_text() == "How bank accounting works"
+        assert el(".share-actions").is_visible()
         assert page.title().startswith("How bank accounting works")
         assert el(".la-directory nav button").count() == 9
         if args.screens:
@@ -53,7 +56,9 @@ def run(args):
         assert [n.inner_text() for n in el(".la-nodes strong").all()] == ["Maya", "Teller drawer", "Branch vault"]
         assert el(".la-flow > span").inner_text() == "Maya → Teller drawer"
         assert "Maya’s account" in el(".la-book-link").inner_text()
+        assert el(".la-transit").count() == 1
         el("#la-tab-checks").click()
+        assert el(".la-transit").count() == 0
         assert el("#la-count-till").input_value() == ""
         assert "Awaiting a physical count" in el("#la-count-result-till").inner_text()
         for observed, outcome in [("98.999", "two decimal"), ("980", "£20 short"), ("1000", "matches the register"), ("0", "£1,000 short")]:
@@ -176,7 +181,7 @@ def run(args):
         el(".la-source-link").click()
         assert el("#la-sources").evaluate("e=>e===document.activeElement")
         assert el("#la-sources a").count() >= 3
-        el("#la-home").click()
+        el("#backBtn").click()
         assert el(".topic-card[data-id='bank-accounting']").is_visible()
         if args.offline:
             page.goto(args.offline.resolve().as_uri())
