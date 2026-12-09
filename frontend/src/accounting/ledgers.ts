@@ -44,7 +44,7 @@ export function correspondent(n: bigint): Lesson {
     openingText:
       'Beacon holds $2,000 for Alder in a funding account. The separate settlement account starts empty. The latest statements agree with both mirrors.',
     markers: [
-      marker('fund', 'Funding Nostro', 'vault', 'funding'),
+      marker('fund', 'Funding Nostro', 'book', 'funding'),
       marker('settle', 'Settlement Nostro', 'book', 'nostro'),
       marker('vostro', 'Beacon Vostro', 'bank', 'vostro'),
     ],
@@ -91,7 +91,7 @@ export function correspondent(n: bigint): Lesson {
           advice: remit,
           mandate: recordTransfer('C-72', 'mayaUSD', 'leoUSD', n),
           scene: [
-            marker('fund', 'Funding Nostro', 'vault', 'funding'),
+            marker('fund', 'Funding Nostro', 'book', 'funding'),
             marker('settle', 'Settlement Nostro', 'book', 'nostro'),
             marker('leo', 'Leo at Beacon', 'person', 'leoUSD'),
           ],
@@ -159,8 +159,16 @@ export function digital(n: bigint): Lesson {
     intro:
       'Maya converts part of her deposit into bank-issued tokens and pays Leo. Then Leo buys an externally issued stablecoin. Follow the identity of the debtor.',
     opening: state(
-      { vault: 100000n, deposits: 100000n, tokens: 0n, backing: 0n, coins: 0n },
-      { till: 100000n, maya: 100000n, leo: 0n, tMaya: 0n, tLeo: 0n, issuerDeposit: 0n, sLeo: 0n }
+      { vaultCash: 100000n, deposits: 100000n, tokens: 0n, backing: 0n, coins: 0n },
+      {
+        vaultRegister: 100000n,
+        maya: 100000n,
+        leo: 0n,
+        tMaya: 0n,
+        tLeo: 0n,
+        issuerDeposit: 0n,
+        sLeo: 0n,
+      }
     ),
     openingText:
       'Alder owes Maya £1,000 in an ordinary deposit. There are no deposit tokens or stablecoins outstanding in these books.',

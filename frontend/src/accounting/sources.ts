@@ -1,4 +1,29 @@
 export const sources: Record<string, [string, string, string]> = {
+  transferApi: [
+    'TigerBeetle',
+    'Account types and cash deposit postings in a ledger API',
+    'https://docs.tigerbeetle.com/coding/financial-accounting/',
+  ],
+  vaultHandover: [
+    'Oracle Banking Branch',
+    'Teller-to-vault handover and its GL entries',
+    'https://docs.oracle.com/en/industries/financial-services/banking-branch-cloud-service/14.8.2.0.0/telug/sell-cash-vault-cloud.html',
+  ],
+  flexcube: [
+    'Oracle FLEXCUBE',
+    'Cash deposits and withdrawals at the counter',
+    'https://docs.oracle.com/cd/F18207_01/html/Savings/SAV07_Cash_Transactions.htm',
+  ],
+  mambu: [
+    'Mambu',
+    'Deposit products, transaction source and savings control',
+    'https://docs.mambu.com/docs/linking-products-to-accounting/',
+  ],
+  cashControls: [
+    'NCUA · US examiner guidance',
+    'Teller and vault cash verification',
+    'https://publishedguides.ncua.gov/examiner/content/examinersguide/CashOperations/Exam%20Procedures.htm',
+  ],
   framework: [
     'IFRS Foundation',
     'Conceptual Framework · Chapter 4',
@@ -6,8 +31,8 @@ export const sources: Record<string, [string, string, string]> = {
   ],
   ias32: [
     'IFRS Foundation',
-    'IAS 32 · Application Guidance AG3',
-    'https://www.ifrs.org/content/dam/ifrs/publications/pdf-standards/english/2021/issued/part-a/ias-32-financial-instruments-presentation.pdf',
+    'IAS 32 AG3 · text reproduced on page 2',
+    'https://www.ifrs.org/content/dam/ifrs/supporting-implementation/agenda-decisions/2019/holdings-of-cryptocurrencies-june-2019.pdf#page=2',
   ],
   m4: [
     'Bank of England',

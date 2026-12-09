@@ -56,7 +56,8 @@ const detail = (name: string, owner: string, currency: Currency = 'GBP', control
   control,
 });
 export const accounts: Record<string, Account> = {
-  vault: gl('alder', 'Vault cash', 'cash'),
+  tellerCash: gl('alder', 'Cash on hand · teller tills', 'cash'),
+  vaultCash: gl('alder', 'Cash on hand · vault', 'cash'),
   deposits: gl('alder', 'Customer deposits', 'deposit'),
   aRes: gl('alder', 'Central bank reserves', 'reserve'),
   aCap: gl('alder', 'Contributed capital', 'capital'),
@@ -90,7 +91,8 @@ export const accounts: Record<string, Account> = {
 };
 export const details: Record<string, Detail> = {
   wallet: detail('Cash in hand', 'Maya'),
-  till: detail('Counted vault cash', 'Alder', 'GBP', 'vault'),
+  till: detail('Teller 01 register', 'Alder', 'GBP', 'tellerCash'),
+  vaultRegister: detail('Vault register', 'Alder', 'GBP', 'vaultCash'),
   maya: detail('Maya’s deposit', 'Maya', 'GBP', 'deposits'),
   leo: detail('Leo’s deposit', 'Leo', 'GBP', 'deposits'),
   leoB: detail('Leo at Beacon', 'Leo', 'GBP', 'bDeposits'),
@@ -224,7 +226,7 @@ export interface State {
 export interface Marker {
   id: string;
   name: string;
-  icon: 'person' | 'vault' | 'book' | 'bank' | 'coins' | 'market' | 'paper';
+  icon: 'person' | 'drawer' | 'vault' | 'book' | 'bank' | 'coins' | 'market' | 'paper';
   ref: string;
 }
 export interface Lesson {
@@ -242,6 +244,7 @@ export interface Lesson {
   openingText: string;
   stages: Event[];
   markers: Marker[];
+  cashLocations?: string[];
   pairs: [string, string][];
   question: string;
   choices: string[];

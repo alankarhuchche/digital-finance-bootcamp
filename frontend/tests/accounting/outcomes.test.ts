@@ -18,18 +18,34 @@ function positions(s: State, expected: Record<string, bigint>) {
 }
 test('withdrawal and redeposit are separately evidenced even when closing equals opening', () => {
   const l = lesson('cash');
-  positions(replay(l, 1), { maya: 80000n, wallet: 20000n, vault: 80000n, deposits: 80000n });
+  positions(replay(l, 1), {
+    maya: 80000n,
+    wallet: 20000n,
+    tellerCash: 80000n,
+    vaultCash: 0n,
+    deposits: 80000n,
+  });
   const s = close(l);
-  positions(s, { wallet: 0n, maya: 100000n, vault: 100000n });
+  positions(replay(l, 2), { tellerCash: 100000n, vaultCash: 0n, maya: 100000n });
+  positions(s, {
+    wallet: 0n,
+    maya: 100000n,
+    deposits: 100000n,
+    tellerCash: 80000n,
+    till: 80000n,
+    vaultCash: 20000n,
+    vaultRegister: 20000n,
+  });
+  assert.deepEqual(report(s, 'alder'), report(l.opening, 'alder'));
   assert.deepEqual(
     s.history.map((e) => e.id),
-    ['W01', 'D02']
+    ['W01', 'D02', 'V01']
   );
 });
 test('one bank owes different people but its balance sheet and cash do not change', () => {
   const l = lesson('on-us');
   const s = close(l);
-  positions(s, { maya: 90000n, leo: 10000n, vault: 100000n, deposits: 100000n });
+  positions(s, { maya: 90000n, leo: 10000n, tellerCash: 80000n, vaultCash: 20000n, deposits: 100000n });
   assert.deepEqual(report(s, 'alder'), report(l.opening, 'alder'));
   assert.equal(s.history.at(-1)!.journals.length, 1);
 });
@@ -228,14 +244,14 @@ test('equal totals conceal offsetting amounts, wrong payees, wrong currency and 
   assert.equal(reconcile(rows, [{ ...rows[0], to: 'N', currency: 'USD' }, rows[1]]).length, 2);
 });
 test('an expense payment requires funding and bank-level debits and credits must balance separately', () => {
-  const o = state({ vault: 200n, aCap: 200n, fee: 0n }, { till: 200n });
+  const o = state({ tellerCash: 200n, aCap: 200n, fee: 0n }, { till: 200n });
   const cost = event('fee', 'Pay service cost', '', '', {
-    journals: [journal('alder', dr('fee', 100n), cr('vault', 100n))],
+    journals: [journal('alder', dr('fee', 100n), cr('tellerCash', 100n))],
     changes: [change('till', -100n)],
   });
   assert.equal(report(apply(o, cost), 'alder').profit, -100n);
   assert.throws(
-    () => apply(o, { ...cost, journals: [journal('alder', dr('fee', 300n), cr('vault', 300n))] }),
+    () => apply(o, { ...cost, journals: [journal('alder', dr('fee', 300n), cr('tellerCash', 300n))] }),
     /Insufficient/
   );
   const swapped = structuredClone(cost);

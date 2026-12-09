@@ -50,6 +50,20 @@ def run(args):
         el("#la-next").click()
         assert el(".la-panel tbody tr").count() == 2
         assert "Maya’s deposit" in el(".la-panel").inner_text()
+        assert [n.inner_text() for n in el(".la-nodes strong").all()] == ["Maya", "Teller drawer", "Branch vault"]
+        assert el(".la-flow > span").inner_text() == "Maya → Teller drawer"
+        assert "Maya’s account" in el(".la-book-link").inner_text()
+        el("#la-tab-checks").click()
+        assert el("#la-count-till").input_value() == ""
+        assert "Awaiting a physical count" in el("#la-count-result-till").inner_text()
+        for observed, outcome in [("98.999", "two decimal"), ("980", "£20 short"), ("1000", "matches the register"), ("0", "£1,000 short")]:
+            el("#la-count-till").fill(observed)
+            el("#la-count-till").press("Enter")
+            assert outcome in el("#la-count-result-till").inner_text()
+        el("#la-cash-sample").select_option("other")
+        assert "Wrong customer" in page.get_by_role("table", name="Cash voucher matched to customer detail").inner_text()
+        assert "Maya’s account £1,000" in el(".la-book-link").inner_text()
+        el("#la-tab-journal").click()
         el("summary", has_text="Explore a T-account").click()
         el("#la-account").select_option("deposits")
         assert "£1,000" in el(".la-t").inner_text()
@@ -94,6 +108,19 @@ def run(args):
                     text = el(".la-panel").inner_text()
                     assert text.strip() and "undefined" not in text and "NaN" not in text, (slug, step, tab)
                     count += 1
+        el("#la-ch-1").click()
+        el("#la-step-3").click()
+        assert el(".la-flow > span").inner_text() == "Teller drawer → Branch vault"
+        assert "Maya’s account £1,000" in el(".la-book-link").inner_text()
+        el("#la-tab-checks").click()
+        for loc, observed in [("till", "800"), ("vaultRegister", "200")]:
+            el("#la-count-" + loc).fill(observed)
+            el("#la-count-" + loc).press("Enter")
+            assert "matches the register" in el("#la-count-result-" + loc).inner_text()
+        el("#la-step-2").click()
+        assert "Awaiting a physical count" in el("#la-count-result-till").inner_text()
+        el("#la-step-3").click()
+        assert el("#la-count-till").input_value() == "800"
         el("#la-ch-3").click()
         el("#la-step-3").click()
         el("#la-tab-reports").click()
@@ -137,9 +164,12 @@ def run(args):
         if args.screens:
             page.screenshot(path=args.screens / "mobile-opening.jpg", quality=84)
         if args.axe:
-            for slug in ["fundamentals","fx","exceptions"]:
+            for slug in ["fundamentals","fx","exceptions","cash"]:
                 page.goto(origin + TOPIC + "?chapter=" + slug)
                 el("#la-heading").wait_for()
+                if slug == "cash":
+                    el("#la-timeline").select_option(index=3)
+                    el("#la-tab-checks").click()
                 page.add_script_tag(path=args.axe)
                 results = page.evaluate("async()=> (await axe.run(document.querySelector('.accounting-lab'),{runOnly:['wcag2a','wcag2aa','wcag21a','wcag21aa']})).violations.map(v=>[v.id,v.nodes.map(n=>n.target)])")
                 assert not results, (slug, results)
@@ -156,7 +186,7 @@ def run(args):
         print(f"Passed {len(SLUGS)} chapters, {count} step/view combinations, four responsive widths, recovery, FX loss, keyboard quiz, amount validation and routing.")
         print(f"Chromium {browser.version}. No uncaught browser errors.")
         if args.axe:
-            print("No automated WCAG A/AA findings in three representative opening scenes.")
+            print("No automated WCAG A/AA findings in three opening scenes and the cash handover reconciliation view.")
         browser.close()
     server.shutdown()
 

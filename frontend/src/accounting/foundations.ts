@@ -3,9 +3,10 @@ import type { Lesson } from './model.ts';
 
 export const cashMap = [
   marker('person', 'Maya', 'person', 'wallet'),
-  marker('vault', 'Bank vault', 'vault', 'vault'),
-  marker('account', 'Maya’s account', 'book', 'maya'),
+  marker('drawer', 'Teller drawer', 'drawer', 'till'),
+  marker('safe', 'Branch vault', 'vault', 'vaultRegister'),
 ];
+export const cashLocations = ['till', 'vaultRegister'];
 export const fundamentals: [string, string][] = [
   [
     'Asset and liability',
@@ -24,6 +25,14 @@ export const fundamentals: [string, string][] = [
     'A journal records one event in debit and credit lines. The general ledger (GL) collects those lines by account. A customer subledger lists each person’s balance. Adding the subledger again to its GL control would count the same obligation twice.',
   ],
   [
+    'How can two accounts both go up?',
+    'Alder receives a physical asset and promises to repay Maya. The cash GL starts at zero and takes a debit. The deposit liability takes a credit. There is no earlier customer account to charge for the cash she brought in.',
+  ],
+  [
+    'How would a ledger API book this?',
+    'Both posting lines need valid account identifiers. In a ledger that calls this a transfer, the debit account is teller cash and the credit account is customer deposits. The debit increases the bank’s cash. The credit increases its debt to Maya. If a separate core sends a summary to Finance, the customer entry still needs a traceable link to the GL journal.',
+  ],
+  [
     'Trial balance and balance sheet',
     'A trial balance lists closing debit and credit balances for all GL accounts, including income and expenses. The balance sheet groups assets, liabilities and equity at a point in time. Equal totals can still hide a payment booked to the wrong customer.',
   ],
@@ -39,11 +48,15 @@ export function firstDeposit(n: bigint): Lesson {
     max: 100000n,
     intro:
       'Maya walks into Alder Bank with £1,000 in cash. She opens her first account. Follow the cash and the promise the bank makes in return.',
-    opening: state({ vault: 0n, deposits: 0n }, { wallet: 100000n, till: 0n, maya: 0n }),
+    opening: state(
+      { tellerCash: 0n, vaultCash: 0n, deposits: 0n },
+      { wallet: 100000n, till: 0n, vaultRegister: 0n, maya: 0n }
+    ),
     pairs: [],
     markers: cashMap,
+    cashLocations,
     openingText:
-      'Maya owns the cash in her hand. The branch has received nothing. The two bank balances shown start at zero.',
+      'Maya owns the cash in her hand. The branch has received nothing. The teller drawer, branch vault and bank accounts in this example start at zero.',
     stages: [
       event(
         'D01-open',
@@ -56,10 +69,10 @@ export function firstDeposit(n: bigint): Lesson {
         'Accept cash',
         'The teller accepts ' +
           money(n) +
-          '. Alder now controls that cash and owes Maya the same amount on demand. Both journal lines take effect together.',
-        'A counted cash receipt identifies Maya, the branch and the deposit amount.',
+          ' into the drawer. Alder debits its teller cash asset and credits its deposit liability to Maya. The notes and coins stay in the drawer.',
+        'Counter receipt D01 names Maya and Teller 01. Compare the receipt with the customer posting below.',
         {
-          journals: [journal('alder', dr('vault', n), cr('deposits', n))],
+          journals: [journal('alder', dr('tellerCash', n), cr('deposits', n))],
           changes: [change('wallet', -n), change('till', n), change('maya', n)],
           cashReceipt: {
             ref: 'D01',
@@ -70,14 +83,14 @@ export function firstDeposit(n: bigint): Lesson {
             customer: 'maya',
           },
           mandate: recordTransfer('D01', 'wallet', 'till', n),
-          route: route('person', 'vault', 'vault', 'Cash accepted'),
+          route: route('person', 'drawer', 'till', 'Cash accepted'),
         }
       ),
       event(
         'D01-match',
-        'Match receipt',
-        'The teller checks the receipt against the cash count and Maya’s account. The GL contains one cash asset and one deposit liability. The customer record identifies who can claim it.',
-        'Receipt, customer allocation, till count and deposit control agree. Maya can withdraw or instruct a payment.'
+        'Reconcile deposit',
+        'The receipt names Maya. Her entry explains the credit to customer deposits. Open Reconciliation and enter a drawer count to see what the books alone can establish.',
+        'D01 can be traced to the customer posting. A cash count from the drawer is separate evidence.'
       ),
     ],
     question: 'After the deposit, how much profit has Alder earned?',
@@ -85,6 +98,6 @@ export function firstDeposit(n: bigint): Lesson {
     answer: 1,
     why: 'Alder controls more cash and owes exactly as much to Maya. There is no fee or interest in this transaction.',
     notes: fundamentals,
-    sources: ['framework', 'ias32', 'm4', 'trial'],
+    sources: ['flexcube', 'mambu', 'transferApi', 'cashControls', 'framework', 'ias32', 'm4', 'trial'],
   };
 }

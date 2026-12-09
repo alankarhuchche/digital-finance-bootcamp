@@ -387,11 +387,10 @@ body:has(.accounting-lab) > .hamburger {
   gap: 4px;
   margin: 4px 0 14px;
 }
-.la-nodes:before {
-  content: '';
+.la-route {
   position: absolute;
-  left: 14%;
-  right: 14%;
+  left: min(var(--from), var(--to));
+  width: calc(max(var(--from), var(--to)) - min(var(--from), var(--to)));
   top: 45px;
   border-top: 1px dashed #92b09b;
   z-index: 0;
@@ -949,7 +948,7 @@ body:has(.accounting-lab) > .hamburger {
   .la-drawing {
     height: 66px;
   }
-  .la-nodes:before {
+  .la-route {
     top: 37px;
   }
   .la-track {
@@ -1113,4 +1112,45 @@ body:has(.accounting-lab) > .hamburger {
   flex-wrap: wrap;
   gap: 6px;
   margin: 3px 0 8px;
+}
+
+.la-book-link {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 22px;
+  padding: 10px clamp(11px, 2vw, 20px);
+  border-bottom: 1px solid var(--line);
+  background: #f6f4f8;
+}
+.la-book-link > div {
+  flex: 1 1 170px;
+}
+.la-book-link strong {
+  display: block;
+  font-size: 14px;
+  font-weight: 500;
+}
+.la-book-link strong b {
+  margin-left: 6px;
+  font-variant-numeric: tabular-nums;
+}
+.la-book-link p {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 12px;
+  color: #544e5d;
+}
+.la-cash-count {
+  border-top: 1px solid var(--line);
+  padding-block: 8px;
+}
+.la-cash-count h5 {
+  margin: 0;
+  font-size: 14px;
+}
+.la-count-form input {
+  width: 88px;
+}
+.la-count-form .la-edit {
+  min-height: 34px;
 }

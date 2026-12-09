@@ -1,6 +1,6 @@
 import { change, cr, dr, event, journal, marker, money, recordTransfer, route, state } from './model.ts';
 import type { Event, Lesson, Operation, Proof, State, Status } from './model.ts';
-import { cashMap } from './foundations.ts';
+import { cashMap, cashLocations } from './foundations.ts';
 
 export function cashCycle(n: bigint): Lesson {
   return {
@@ -13,10 +13,15 @@ export function cashCycle(n: bigint): Lesson {
     max: 100000n,
     intro:
       'Maya returns to the branch. She wants part of her balance in cash. How much will Alder still owe her once she takes the cash?',
-    opening: state({ vault: 100000n, deposits: 100000n }, { wallet: 0n, till: 100000n, maya: 100000n }),
+    opening: state(
+      { tellerCash: 100000n, vaultCash: 0n, deposits: 100000n },
+      { wallet: 0n, till: 100000n, vaultRegister: 0n, maya: 100000n }
+    ),
     pairs: [],
     markers: cashMap,
-    openingText: 'Maya has £1,000 on deposit. Alder has £1,000 in cash in this example’s vault.',
+    cashLocations,
+    openingText:
+      'Maya has £1,000 on deposit. Teller 01 starts with £1,000 in the drawer. The branch vault starts empty.',
     stages: [
       event(
         'W01',
@@ -24,9 +29,9 @@ export function cashCycle(n: bigint): Lesson {
         'Maya takes ' +
           money(n) +
           ' away. Alder reduces its obligation to her and hands over cash from its own assets.',
-        'Withdrawal authority, customer debit and cash count match.',
+        'Withdrawal voucher W01 can be matched to Maya’s debit and the teller payout record.',
         {
-          journals: [journal('alder', dr('deposits', n), cr('vault', n))],
+          journals: [journal('alder', dr('deposits', n), cr('tellerCash', n))],
           changes: [change('maya', -n), change('till', -n), change('wallet', n)],
           cashReceipt: {
             ref: 'W01',
@@ -37,7 +42,7 @@ export function cashCycle(n: bigint): Lesson {
             customer: 'maya',
           },
           mandate: recordTransfer('W01', 'till', 'wallet', n),
-          route: route('vault', 'person', 'vault', 'Cash withdrawn'),
+          route: route('drawer', 'person', 'till', 'Cash withdrawn'),
         }
       ),
       event(
@@ -46,7 +51,7 @@ export function cashCycle(n: bigint): Lesson {
         'Maya later pays the same amount back in. Her account returns to £1,000. Both events remain visible in the journal history.',
         'A new deposit receipt has a different reference from the withdrawal.',
         {
-          journals: [journal('alder', dr('vault', n), cr('deposits', n))],
+          journals: [journal('alder', dr('tellerCash', n), cr('deposits', n))],
           changes: [change('wallet', -n), change('till', n), change('maya', n)],
           cashReceipt: {
             ref: 'D02',
@@ -57,7 +62,21 @@ export function cashCycle(n: bigint): Lesson {
             customer: 'maya',
           },
           mandate: recordTransfer('D02', 'wallet', 'till', n),
-          route: route('person', 'vault', 'vault', 'Cash returned'),
+          route: route('person', 'drawer', 'till', 'Cash returned'),
+        }
+      ),
+      event(
+        'V01',
+        'Move cash to vault',
+        'The teller hands ' +
+          money(n) +
+          ' to the vault custodian. Alder still owns the same cash and owes Maya the same deposit. Only the location changes.',
+        'Handover V01 links the teller register decrease and vault register increase. Count each location separately.',
+        {
+          journals: [journal('alder', dr('vaultCash', n), cr('tellerCash', n))],
+          changes: [change('till', -n), change('vaultRegister', n)],
+          mandate: recordTransfer('V01', 'till', 'vaultRegister', n),
+          route: route('drawer', 'safe', 'vaultRegister', 'Cash moved within the branch'),
         }
       ),
     ],
@@ -75,11 +94,15 @@ export function cashCycle(n: bigint): Lesson {
         'A bank deposit is a claim on a commercial bank. In this example Maya can exchange it at par for sterling notes and coins. A withdrawal exchanges the two forms.',
       ],
       [
+        'Does a vault handover need a GL entry?',
+        'Alder uses separate cash asset accounts for its tills and vault. The handover debits vault cash and credits teller cash. A bank using one pooled cash GL could move the amount between its location registers with zero change to that GL. Both designs need evidence of the handover.',
+      ],
+      [
         'Does the bank keep Maya’s notes separately?',
-        'An ordinary deposit gives Maya a claim for the balance. Alder controls the cash it accepts and can use them for another withdrawal. It must manage cash and liquidity across its customers.',
+        'An ordinary deposit gives Maya a claim for the balance. Alder controls the cash it accepts and can use it for another withdrawal. It must manage cash and liquidity across its customers.',
       ],
     ],
-    sources: ['ias32', 'm4'],
+    sources: ['flexcube', 'vaultHandover', 'cashControls', 'ias32', 'm4'],
   };
 }
 export function within(n: bigint): Lesson {
@@ -92,12 +115,15 @@ export function within(n: bigint): Lesson {
     min: 1n,
     max: 100000n,
     intro:
-      'Maya pays Leo. They both bank with Alder. Leo can spend the credit even though the notes in the vault stay where they are.',
-    opening: state({ vault: 100000n, deposits: 100000n }, { till: 100000n, maya: 100000n, leo: 0n }),
+      'Maya pays Leo. They both bank with Alder. Leo can spend the credit even though the notes and coins stay where they are.',
+    opening: state(
+      { tellerCash: 80000n, vaultCash: 20000n, deposits: 100000n },
+      { till: 80000n, vaultRegister: 20000n, maya: 100000n, leo: 0n }
+    ),
     pairs: [],
     markers: [
       marker('maya', 'Maya', 'person', 'maya'),
-      marker('bank', 'Alder Bank', 'vault', 'deposits'),
+      marker('bank', 'Alder Bank', 'bank', 'deposits'),
       marker('leo', 'Leo', 'book', 'leo'),
     ],
     openingText: 'Alder owes Maya £1,000. Leo has an open account with a zero balance.',
@@ -149,7 +175,7 @@ export const reservePairs: Lesson['pairs'] = [
 export function railOpening(): State {
   return state(
     {
-      vault: 100000n,
+      vaultCash: 100000n,
       deposits: 100000n,
       aRes: 50000n,
       aCap: 50000n,
@@ -161,7 +187,7 @@ export function railOpening(): State {
       rA: 50000n,
       rB: 20000n,
     },
-    { till: 100000n, maya: 90000n, leo: 10000n, leoB: 0n }
+    { vaultRegister: 100000n, maya: 90000n, leo: 10000n, leoB: 0n }
   );
 }
 export function railEvents(n: bigint, branch: 'straight' | 'retry' | 'refund' | 'late'): Event[] {
@@ -287,7 +313,7 @@ export function between(n: bigint): Lesson {
       'Maya has £900 at Alder. Alder has £500 of reserves and Beacon has £200. The central bank owes each bank its reserve balance.',
     markers: [
       marker('a', 'Alder Bank', 'bank', 'aRes'),
-      marker('cb', 'Central bank', 'vault', 'rA'),
+      marker('cb', 'Central bank', 'bank', 'rA'),
       marker('b', 'Beacon Bank', 'bank', 'bRes'),
     ],
     pairs: reservePairs,

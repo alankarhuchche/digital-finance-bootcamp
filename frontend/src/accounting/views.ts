@@ -1,5 +1,6 @@
 import {
   accounts,
+  decimal,
   details,
   definition,
   roleClass,
@@ -11,6 +12,8 @@ import {
 } from './model.ts';
 import { report, reconcile, movement } from './engine.ts';
 import { drawing } from './art.ts';
+import { cashCount, cashItems, matchCashItem } from './cash-controls.ts';
+import type { CashItem } from './cash-controls.ts';
 import type { Book, Lesson, State, Event, Item } from './model.ts';
 const human = (k: string) => k.charAt(0).toUpperCase() + k.slice(1);
 export const classLabel = (id: string) =>
@@ -39,7 +42,7 @@ export function diagram(l: Lesson, b: State, s: State, e?: Event) {
         '</strong><span>' +
         native(s, node.ref) +
         '</span><small>' +
-        d.name +
+        (l.cashLocations?.includes(node.ref) ? 'Expected · ' + d.name : d.name) +
         '</small></div>'
       );
     })
@@ -53,29 +56,42 @@ export function diagram(l: Lesson, b: State, s: State, e?: Event) {
         : 'Opening balances';
   const edge = m
     ? markers.find((x) => x.id === m.from)?.name + ' → ' + markers.find((x) => x.id === m.to)?.name
-    : 'Ownership and account records';
+    : l.cashLocations
+      ? 'Customer and branch locations'
+      : 'Ownership and account records';
   const centre = (id: string) =>
     ((markers.findIndex((node) => node.id === id) + 0.5) * 100) / markers.length;
+  const path = m ? ' style="--from:' + centre(m.from) + '%;--to:' + centre(m.to) + '%"' : '';
   const transit = m
-    ? '<i aria-hidden="true" class="la-transit" style="--from:' +
-      centre(m.from) +
-      '%;--to:' +
-      centre(m.to) +
-      '%"></i>'
+    ? '<i aria-hidden="true" class="la-route"' +
+      path +
+      '></i><i aria-hidden="true" class="la-transit"' +
+      path +
+      '></i>'
+    : '';
+  const cashBooks = l.cashLocations
+    ? '<div class="la-book-link"><div><span class="la-label">Customer subledger</span><strong>Maya’s account <b>' +
+      native(s, 'maya') +
+      '</b></strong></div><div><span class="la-label">Bank general ledger</span><strong>Customer deposits <b>' +
+      native(s, 'deposits') +
+      '</b></strong></div><p>Maya’s balance is included in the deposit control. Both records describe the same obligation.</p></div>'
     : '';
   return (
-    '<figure class="la-map"><figcaption><span class="la-label">Flow of value</span><span class="la-map-state">' +
+    '<figure class="la-map"><figcaption><span class="la-label">' +
+    (l.cashLocations ? 'Physical cash · custody' : 'Flow of value') +
+    '</span><span class="la-map-state">' +
     (e ? e.id : 'Opening') +
     '</span></figcaption><div class="la-nodes">' +
-    nodes +
     transit +
+    nodes +
     '</div><div class="la-flow' +
     (m ? ' moving' : '') +
     '"><i aria-hidden="true"></i><b>' +
     caption +
     '</b><span>' +
     edge +
-    '</span></div></figure>'
+    '</span></div></figure>' +
+    cashBooks
   );
 }
 function table(head: string[], rows: string[][], caption: string) {
@@ -268,7 +284,14 @@ function trial(s: State, book: Book) {
   rows.push(['Total', money(dr), money(cr)]);
   return table(['GL balance in GBP', 'Debit', 'Credit'], rows, 'Trial balance');
 }
-export function evidence(l: Lesson, s: State, e: Event | undefined, fault: string) {
+export function evidence(
+  l: Lesson,
+  s: State,
+  e: Event | undefined,
+  fault: string,
+  counts: Record<string, bigint>,
+  wrongCustomer: boolean
+) {
   const lines: string[] = [
     e?.evidence ?? 'Opening positions checked against each book and its control accounts.',
   ];
@@ -335,6 +358,7 @@ export function evidence(l: Lesson, s: State, e: Event | undefined, fault: strin
     '</ul><h4>Who is still owed money?</h4><p>' +
     (owe.join('<br>') || 'No outstanding liability in these opening books.') +
     '</p>' +
+    (l.cashLocations ? branchEvidence(l, s, counts, wrongCustomer) : '') +
     (l.id === 'exceptions' ? mismatch(fault) : '')
   );
 }
@@ -382,5 +406,108 @@ export function mismatch(fault: string) {
     '">' +
     (issues.join('<br>') || 'Both references, amounts and beneficiaries match.') +
     '</p>'
+  );
+}
+
+function branchEvidence(
+  l: Lesson,
+  s: State,
+  observations: Record<string, bigint>,
+  wrongCustomer: boolean
+) {
+  const tickets = s.history.flatMap((e) => cashItems(e) ?? []);
+  const itemText = (x: CashItem) =>
+    details[x.customer].name +
+    ' · ' +
+    (x.customerChange < 0n ? 'Dr ' : 'Cr ') +
+    money(x.customerChange < 0n ? -x.customerChange : x.customerChange, x.currency);
+  const canChangeExtract = l.id === 'fundamentals' && tickets.length > 0;
+  const items = tickets.map(({ voucher, entry }) => {
+    const sample = canChangeExtract && wrongCustomer ? { ...entry, customer: 'leo' } : entry;
+    const issues = matchCashItem(voucher, sample);
+    return [
+      voucher.ref + ' · ' + details[voucher.location].name,
+      details[voucher.customer].owner +
+        ' · ' +
+        (voucher.customerChange < 0n ? 'withdraws ' : 'deposits ') +
+        money(
+          voucher.customerChange < 0n ? -voucher.customerChange : voucher.customerChange,
+          voucher.currency
+        ),
+      itemText(sample),
+      issues.join(', ') || 'Matched',
+    ];
+  });
+  const receiptProof =
+    '<h4>Which customer was credited or debited?</h4>' +
+    (items.length
+      ? (canChangeExtract
+          ? '<label class="la-field">Customer posting extract <select id="la-cash-sample"><option value="posted">As posted</option><option value="other" ' +
+            (wrongCustomer ? 'selected' : '') +
+            '>Example error · credited to Leo</option></select></label>'
+          : '') +
+        table(
+          ['Ticket / location', 'Counter voucher', 'Customer posting', 'Check'],
+          items,
+          'Cash voucher matched to customer detail'
+        ) +
+        (canChangeExtract && wrongCustomer
+          ? '<p class="la-check-status warn">The amount still agrees with the cash and deposit control totals. The voucher names Maya and the sample extract credits Leo. Changing this sample leaves the booked journal intact.</p>'
+          : '')
+      : '<p class="la-hint">The first counter voucher appears when cash changes hands.</p>');
+  const locations = l.cashLocations!.filter(
+    (id, index) => index === 0 || s.history.some((e) => e.changes.some((c) => c.record === id))
+  );
+  const forms = locations.map((location) => {
+    const proof = cashCount(l, s, location, observations[location]);
+    const currency = details[location].currency;
+    const name = location === 'till' ? 'Teller 01 drawer' : 'Branch vault';
+    const diff = proof.difference;
+    const result =
+      diff === undefined
+        ? 'Awaiting a physical count.'
+        : diff === 0n
+          ? 'Count matches the register.'
+          : money(diff < 0n ? -diff : diff, currency) + (diff < 0n ? ' short.' : ' over.');
+    return (
+      '<section class="la-cash-count"><h5>' +
+      name +
+      ' · ' +
+      currency +
+      '</h5><p>Opening ' +
+      money(proof.opening, currency) +
+      ' · net recorded movement ' +
+      (proof.movement > 0n ? '+' : '') +
+      money(proof.movement, currency) +
+      ' · expected <b>' +
+      money(proof.expected, currency) +
+      '</b></p><form class="la-count-form la-field" data-location="' +
+      location +
+      '"><label for="la-count-' +
+      location +
+      '">Physical count (' +
+      currency +
+      ')</label><input id="la-count-' +
+      location +
+      '" inputmode="decimal" aria-describedby="la-count-result-' +
+      location +
+      '" value="' +
+      (proof.observed === undefined ? '' : decimal(proof.observed)) +
+      '"><button class="la-edit" type="submit">Compare count</button></form><p role="status" id="la-count-result-' +
+      location +
+      '" class="la-check-status ' +
+      (diff !== undefined && diff !== 0n ? 'warn' : '') +
+      '">' +
+      result +
+      (diff !== undefined && diff !== 0n
+        ? ' Recount and investigate. Maya’s balance stays as booked.'
+        : '') +
+      '</p></section>'
+    );
+  });
+  return (
+    receiptProof +
+    '<h4>Does the physical cash agree?</h4><p class="la-hint">Enter a separate count of the notes and coins at this point in the branch day. You can try a short or over count. Comparing evidence creates no journal.</p>' +
+    forms.join('')
   );
 }

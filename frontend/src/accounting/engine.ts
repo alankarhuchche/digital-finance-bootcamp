@@ -145,6 +145,8 @@ function controlOperation(s: State, e: Event, op: Operation, rail?: Rail) {
 export function apply(s: State, e: Event, pairs: Lesson['pairs'] = [], rail?: Rail): State {
   if (!e.id || s.history.some((h) => h.id === e.id)) fail('Duplicate event reference.');
   verifyCashReceipt(e);
+  if (e.cashReceipt && s.history.some((h) => h.cashReceipt?.ref === e.cashReceipt!.ref))
+    fail('Duplicate counter receipt reference.');
   if (e.operation) controlOperation(s, e, e.operation, rail);
   if (e.mandate) {
     const { instruction, allocations } = e.mandate;

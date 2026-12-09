@@ -25,6 +25,8 @@ export function mountLab(root: HTMLElement, goHome?: () => void) {
     fault = 'clean',
     comparison = 'previous',
     chapterMenu = false;
+  let wrongCustomer = false;
+  const countsByStep = new Map<number, Record<string, bigint>>();
   const openSections = new Set<string>();
   const tabs = [
     ['journal', 'Journal'],
@@ -48,6 +50,8 @@ export function mountLab(root: HTMLElement, goHome?: () => void) {
     comparison = 'previous';
     chapterMenu = false;
     openSections.clear();
+    countsByStep.clear();
+    wrongCustomer = false;
     const url = new URL(location.href);
     if (url.protocol !== 'file:') {
       url.searchParams.set('chapter', course[ci].id);
@@ -154,7 +158,8 @@ export function mountLab(root: HTMLElement, goHome?: () => void) {
     }
     if (lens === 'balances') view = compareControls + balances(compareBase, s, selectedBook) + tPanel;
     if (lens === 'reports') view = compareControls + financials(compareBase, s, selectedBook);
-    if (lens === 'checks') view = evidence(l, s, e, fault);
+    if (lens === 'checks')
+      view = evidence(l, s, e, fault, countsByStep.get(cursor) ?? {}, wrongCustomer);
     const publicMoney = value(s, 'wallet') + value(s, 'maya');
     const dollarPosition = value(s, 'usdFunds') - value(s, 'usdDeposits');
     const exposure =
@@ -215,7 +220,7 @@ export function mountLab(root: HTMLElement, goHome?: () => void) {
       '<span>Banking Rails <i>/</i> Digital Finance</span></a><a href="#la-sources" class="la-source-link">' +
       glyph('sources') +
       'Sources</a></div></header>' +
-      '<div class="la-wrap"><header class="la-hero" id="la-start"><div><div class="la-kicker"><i></i> Interactive field guide</div><h1>How bank <em>accounting</em> works</h1><p>Follow the money from a customer’s hand to the bank’s books.</p></div>' +
+      '<div class="la-wrap"><header class="la-hero" id="la-start"><div><div class="la-kicker"><i></i> Interactive field guide</div><h1>How bank <em>accounting</em> works</h1><p>Follow the cash, the customer’s claim and the entries the bank records.</p></div>' +
       heroArt() +
       '</header>' +
       '<div class="la-layout"><aside class="la-side" aria-label="Chapters"><button id="la-menu" type="button" aria-expanded="' +
@@ -471,6 +476,7 @@ export function mountLab(root: HTMLElement, goHome?: () => void) {
     else if (el.id === 'la-compare') comparison = el.value;
     else if (el.id === 'la-book') selectedBook = el.value as Book;
     else if (el.id === 'la-account') selectedAccount = el.value;
+    else if (el.id === 'la-cash-sample') wrongCustomer = el.value === 'other';
     else if (el.id === 'la-fault') fault = el.value;
     else if (el.id === 'la-fx') {
       recovery = el.value;
@@ -484,7 +490,25 @@ export function mountLab(root: HTMLElement, goHome?: () => void) {
     render(el.id);
   });
   shell.addEventListener('submit', (e) => {
-    if ((e.target as HTMLElement).id !== 'la-amount-form') return;
+    const form = e.target as HTMLFormElement;
+    if (form.matches('.la-count-form')) {
+      e.preventDefault();
+      const location = form.dataset.location!;
+      const input = form.querySelector('input')!;
+      const counts = { ...countsByStep.get(cursor) };
+      try {
+        if (input.value.trim()) counts[location] = parseAmount(input.value);
+        else delete counts[location];
+        countsByStep.set(cursor, counts);
+        render(input.id);
+      } catch (err) {
+        input.setAttribute('aria-invalid', 'true');
+        shell.querySelector('#la-count-result-' + location)!.textContent = (err as Error).message;
+        input.focus();
+      }
+      return;
+    }
+    if (form.id !== 'la-amount-form') return;
     e.preventDefault();
     const l = current(),
       input = shell.querySelector<HTMLInputElement>('#la-input')!;
@@ -495,6 +519,8 @@ export function mountLab(root: HTMLElement, goHome?: () => void) {
           'Choose ' + symbol(l.unit) + decimal(l.min) + ' to ' + symbol(l.unit) + decimal(l.max) + '.'
         );
       amount = n;
+      countsByStep.clear();
+      wrongCustomer = false;
       cursor = 0;
       answer = -1;
       openSections.delete('amount');

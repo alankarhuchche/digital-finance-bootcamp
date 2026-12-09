@@ -1,7 +1,7 @@
 import { accounts, details } from './model.ts';
 import type { Event } from './model.ts';
 
-// The receipt and payment instruction are independent evidence against which to check proposed postings.
+// The simulated counter voucher names the customer, till, direction and amount before posting.
 export function verifyCashReceipt(e: Event): void {
   const r = e.cashReceipt;
   if (!r) return;
@@ -48,7 +48,9 @@ export function verifyCashReceipt(e: Event): void {
     !matches(cash, inward ? 'Dr' : 'Cr') ||
     !matches(deposit, inward ? 'Cr' : 'Dr')
   ) {
-    throw Error('Cash receipt requires vault cash and a customer deposit at face value.');
+    throw Error(
+      'Cash receipt requires the receiving or paying teller’s cash GL and customer deposits at face value.'
+    );
   }
 }
 
@@ -56,7 +58,7 @@ export function verifyCashReceipt(e: Event): void {
 export function plannedRefs(id: string, variant: string): string[] {
   const lists: Record<string, string> = {
     fundamentals: 'D01-open D01-post D01-match',
-    cash: 'W01 D02',
+    cash: 'W01 D02 V01',
     'on-us': 'P03-instruct P03-book',
     interbank: 'P-104-debit P-104-clear P-104-settle-1',
     lending: 'L01-draw L01-spend L01-earn L01-accrue L01-principal L01-interest',

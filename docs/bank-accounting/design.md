@@ -6,8 +6,8 @@ The reader follows Maya from a cash counter to a transfer, a loan, a currency tr
 
 | Chapter | Reader's question | Evidence that answers it |
 | --- | --- | --- |
-| Fundamentals | I handed over my notes. What do I own now? | Receipt, counted cash, account and deposit control |
-| Deposits and withdrawals | Can I turn my claim back into cash? | Opening position, withdrawal and redeposit |
+| Fundamentals | I handed over my notes. What do I own now? | Counter voucher, independent drawer count, named customer entry and deposit control |
+| Deposits and withdrawals | Can I turn my claim back into cash? | Opening drawer, withdrawal, redeposit and separate vault handover |
 | Within one bank | Where did the £100 go? | Two customer records and one aggregate liability |
 | Between banks | Has the other bank actually been paid? | Two banks' books, clearing payable and central bank liabilities |
 | Lending | Where does a new £10,000 deposit come from? | Loan origination, reserve settlement, earnings, principal and interest |
@@ -31,8 +31,8 @@ Default inputs, amounts in native major units. Expected balances below are delib
 
 | Checkpoint | Expected result |
 | --- | --- |
-| Deposit £1,000 | Maya cash 0, Maya deposit 1,000, bank vault 1,000, bank deposits 1,000, profit 0, change in public cash plus deposits 0 |
-| Withdraw £200 then redeposit | At withdrawal Maya cash 200, Maya deposit 800. At close Maya cash 0 and deposit 1,000 |
+| Deposit £1,000 | Maya cash 0, Maya deposit 1,000, teller cash 1,000, vault cash 0, bank deposits 1,000, profit 0, change in public cash plus deposits 0 |
+| Withdraw £200 then redeposit | At withdrawal Maya cash 200, Maya deposit 800. After redeposit Maya cash 0 and deposit 1,000. A later £200 internal handover leaves the till at 800, the vault at 200 and customer deposits at 1,000 |
 | Transfer £100 on-us | Maya 900, Leo 100, aggregate deposits 1,000, external settlement 0 |
 | Send £100 to Beacon | After debit, a £100 payment payable. After settlement Alder reserves 400, Beacon reserves 300, Beacon owes Leo 100 |
 | Lend £10,000 | Loans and deposits rise by 10,000 at origination. Paying Leo externally reduces Alder reserves by 10,000. Returning earned funds enables repayment. Principal extinguished 10,000, interest income 50 |
@@ -42,4 +42,6 @@ Default inputs, amounts in native major units. Expected balances below are delib
 | Digitise £100 | Initial token liability 100, holder-to-holder moves the allocation, redemption reduces token liability to zero. Externally issued tokens create a liability on the issuer's books in the worked contract |
 | Equal closes | Expected items of 40 and 60 vs reported items of 60 and 40 on the same references total 100 on both sides but produce two amount exceptions |
 
-See [research](research.md) and [release evidence](checkpoint.md).
+A £980 count against an expected £1,000 yields a £20 shortage. A separate counter voucher naming Maya fails its item match if the customer extract names Leo, including when the physical count is £1,000. The custody diagram shows locations. The journal and customer ledger describe the rights and obligations recorded for the same event.
+
+See the [cash deposit platform walkthrough](cash-deposit-platform.md), [research](research.md) and [release evidence](checkpoint.md).

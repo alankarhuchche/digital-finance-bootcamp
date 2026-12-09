@@ -32,6 +32,8 @@ export function heroArt() {
 const art: Record<Marker['icon'], string> = {
   person:
     '<path d="M26 75c1-17 9-28 22-32l11 8 9-7c12 3 21 11 25 31" fill="#d1e5d9"/><path d="M47 40v9l11 10 10-14-2-9" fill="#f0d7ba"/><path d="M45 28c-1-14 22-20 28-4l-2 12c-2 8-8 13-13 12-6-1-11-8-12-13z" fill="#f1ddc3"/><path d="M42 31c-5-6-4-18 3-23 9-7 22-4 28 3 4 5 4 12 1 16-2-1-5-5-7-10-6 7-14 5-18 12l-1 8-5-3z" fill="#34594d"/><path d="M28 73l9-17m47 18-7-18M53 55l-2 18m14-17 3 16" fill="none"/><g transform="translate(73 55) rotate(-13)"><path d="M0 1h31v18H0z" fill="#e0eacc"/><path d="M3 4h25v12H3z" fill="none"/><ellipse cx="16" cy="10" rx="4" ry="5" fill="none"/></g>',
+  drawer:
+    '<path d="M16 51l10-24h68l10 24v16l-9 6H23l-7-6z" fill="#c4d9ca"/><path d="M20 49l9-18h61l9 18z" fill="#e9efde"/><path d="M43 31l-4 17m20-17v17m17-17 5 17M18 52h83v13H18z" fill="none"/><path d="M30 39h8m8-3h8m9 6h9m10-6h6" stroke="#64866c" stroke-width="3"/><path d="M46 56h27v5H46z" fill="#ecf3e9"/>',
   vault:
     '<path d="M21 18L33 10h70v56l-12 9H21z" fill="#c2d9ca"/><path d="M21 18h70v57H21z" fill="#d9e8dd"/><path d="M91 18l12-8M28 25h55v42H28z" fill="none"/><rect x="34" y="30" width="43" height="32" rx="3" fill="#bed8c8"/><circle cx="56" cy="46" r="12" fill="#edf3e8"/><circle cx="56" cy="46" r="4" fill="#8faf9a"/><path d="M56 34v8m0 8v7m-11-11h7m8 0h8m-19-8 5 5m5 5 5 5m0-15-5 5m-5 6-5 5M21 76v3m67-3v3"/><path d="M30 33v6m0 15v6" stroke-width="4"/>',
   book: '<path d="M19 17l69-5 10 6v53l-68 7-11-7z" fill="#cfc8dc"/><path d="M28 22l70-5v53l-70 7z" fill="#f2eef6"/><path d="M19 17l9 5v54M37 28l53-4m-51 14 27-2m-27 8 44-3m-43 9 43-3m-43 9 32-2" fill="none"/><path d="M76 51l20-2v17l-21 2z" fill="#e2dced"/><path d="M80 57l4 3 7-8" fill="none"/>',
