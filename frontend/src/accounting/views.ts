@@ -14,7 +14,7 @@ import { report, reconcile, movement } from './engine.ts';
 import { drawing } from './art.ts';
 import { cashCount, cashItems, matchCashItem } from './cash-controls.ts';
 import type { CashItem } from './cash-controls.ts';
-import type { Book, Lesson, State, Event, Item } from './model.ts';
+import type { Book, Currency, Lesson, State, Event, Item, Side } from './model.ts';
 const human = (k: string) => k.charAt(0).toUpperCase() + k.slice(1);
 export const classLabel = (id: string) =>
   accounts[id]
@@ -112,6 +112,68 @@ function table(head: string[], rows: string[][], caption: string) {
   );
 }
 const signed = (n: bigint, id: string) => (n > 0n ? '+' : '') + money(n, definition(id).currency);
+export interface PostingRow {
+  accountId: string;
+  account: string;
+  accountClass: string;
+  entity: string;
+  side: Side;
+  amount: bigint;
+  currency: Currency;
+  opening?: bigint;
+  resulting?: bigint;
+  allocation?: string;
+}
+// One row per posting. Opening and resulting balances come from the same running
+// balances the engine uses, so a repeated account in one journal is shown in order.
+export function journalRows(e: Event, before?: State, after?: State) {
+  void after;
+  return e.journals.map((j) => {
+    const running: Record<string, bigint> = {};
+    const rows: PostingRow[] = j.lines.map((l) => {
+      const a = accounts[l.account];
+      const normal = normalSide(roleClass[a.role]);
+      const opening =
+        l.account in running ? running[l.account] : before ? value(before, l.account) : undefined;
+      const resulting =
+        opening === undefined ? undefined : opening + (l.side === normal ? l.amount : -l.amount);
+      if (resulting !== undefined) running[l.account] = resulting;
+      const nativeSign = l.side === normal ? 1n : -1n;
+      const allocation = e.changes.find(
+        (d) => details[d.record].control === l.account && d.amount === nativeSign * l.amount
+      );
+      return {
+        accountId: l.account,
+        account: a.name,
+        accountClass: classLabel(l.account),
+        entity: bookNames[a.book],
+        side: l.side,
+        amount: l.amount,
+        currency: a.currency,
+        opening,
+        resulting,
+        allocation: allocation ? details[allocation.record].name : undefined,
+      };
+    });
+    return { book: j.book, rows };
+  });
+}
+
+// Count result for the reconciliation form. A difference is an open exception, and the
+// booked balances stay as recorded until someone explains it.
+export function countResult(diff: bigint | undefined, currency: Currency) {
+  if (diff === undefined) return 'Awaiting a physical count.';
+  if (diff === 0n) return 'Count matches the register.';
+  const amount = money(diff < 0n ? -diff : diff, currency);
+  const side = diff < 0n ? 'short' : 'over';
+  return (
+    amount +
+    ' ' +
+    side +
+    '. Exception open: booked balances stay as recorded until the difference is explained.'
+  );
+}
+
 export function journals(e?: Event, before?: State, after?: State) {
   if (!e?.journals.length)
     return (
@@ -121,38 +183,38 @@ export function journals(e?: Event, before?: State, after?: State) {
         : 'The journal is empty. Step through the transaction to see its first debit and credit.') +
       '</p>'
     );
-  return e.journals
-    .map((j) => {
-      const multi = j.lines.some((l) => accounts[l.account].currency === 'USD');
-      const lineName = (id: string, side: string, amount: bigint) => {
-        const a = accounts[id],
-          nativeSign = side === normalSide(roleClass[a.role]) ? 1n : -1n;
-        const allocation = e.changes.find(
-          (d) => details[d.record].control === id && d.amount === nativeSign * amount
-        );
-        return (
-          a.name +
-          (allocation
-            ? '<small class="la-allocation">' + details[allocation.record].name + '</small>'
-            : '')
-        );
-      };
-      const rows = j.lines.map((l) => [
-        lineName(l.account, l.side, l.amount),
-        classLabel(l.account),
-        l.side === 'Dr' ? money(l.amount, accounts[l.account].currency) : '—',
-        l.side === 'Cr' ? money(l.amount, accounts[l.account].currency) : '—',
-        ...(before && after ? [native(before, l.account), native(after, l.account)] : []),
-        ...(multi ? [l.side + ' ' + money(reporting(l.amount, accounts[l.account].currency))] : []),
+  return journalRows(e, before, after)
+    .map(({ book, rows: postings }) => {
+      const multi = postings.some((p) => p.currency === 'USD');
+      const rows = postings.map((p) => [
+        p.account +
+          (p.allocation ? '<small class="la-allocation">' + p.allocation + '</small>' : '') +
+          '<small class="la-class">' +
+          p.accountClass +
+          '</small>',
+        p.entity,
+        p.side === 'Dr' ? money(p.amount, p.currency) : '—',
+        p.side === 'Cr' ? money(p.amount, p.currency) : '—',
+        p.opening === undefined ? '—' : money(p.opening, p.currency),
+        p.resulting === undefined ? '—' : money(p.resulting, p.currency),
+        ...(multi ? [p.side + ' ' + money(reporting(p.amount, p.currency))] : []),
       ]);
       return (
         '<h4>' +
-        bookNames[j.book] +
+        bookNames[book] +
         ' · General ledger</h4>' +
         table(
-          ['Account', 'Class', 'Debit', 'Credit', ...(before && after ? ['Before step', 'After step'] : []), ...(multi ? ['Booked GBP'] : [])],
+          [
+            'Account',
+            'Entity',
+            'Debit',
+            'Credit',
+            'Opening balance',
+            'Resulting balance',
+            ...(multi ? ['Booked GBP'] : []),
+          ],
           rows,
-          'Journal for ' + bookNames[j.book]
+          'Journal for ' + bookNames[book]
         )
       );
     })
@@ -461,12 +523,7 @@ function branchEvidence(
     const currency = details[location].currency;
     const name = location === 'till' ? 'Teller 01 drawer' : 'Branch vault';
     const diff = proof.difference;
-    const result =
-      diff === undefined
-        ? 'Awaiting a physical count.'
-        : diff === 0n
-          ? 'Count matches the register.'
-          : money(diff < 0n ? -diff : diff, currency) + (diff < 0n ? ' short.' : ' over.');
+    const result = countResult(diff, currency);
     return (
       '<section class="la-cash-count"><h5>' +
       name +

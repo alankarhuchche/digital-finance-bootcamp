@@ -36,6 +36,8 @@ export function mountLab(root: HTMLElement, signal?: AbortSignal) {
   let wrongCustomer = false;
   const countsByStep = new Map<number, Record<string, bigint>>();
   const openSections = new Set<string>();
+  // The most recent posting opens by default, so the reader sees it without a tap. Closing it is remembered.
+  const closedSections = new Set<string>();
   const tabs = [
     ['journal', 'Journal'],
     ['balances', 'Account balances'],
@@ -58,6 +60,7 @@ export function mountLab(root: HTMLElement, signal?: AbortSignal) {
     comparison = 'previous';
     chapterMenu = false;
     openSections.clear();
+    closedSections.clear();
     countsByStep.clear();
     wrongCustomer = false;
     const url = new URL(location.href);
@@ -102,7 +105,7 @@ export function mountLab(root: HTMLElement, signal?: AbortSignal) {
       '<details data-keep="' +
       key +
       '" ' +
-      (openSections.has(key) ? 'open' : '') +
+      (openSections.has(key) || (key === 'last-journal' && !closedSections.has(key)) ? 'open' : '') +
       '><summary>' +
       summary +
       '</summary>' +
@@ -161,6 +164,14 @@ export function mountLab(root: HTMLElement, signal?: AbortSignal) {
       const firstPosting = !previousPosting && !e?.journals.length && l.cashLocations
         ? l.stages.find((stage) => stage.journals.length > 0)
         : undefined;
+      // A posted journal shows the balances before and after its own step, from the lesson stages.
+      const postedIndex = previousPosting ? l.stages.indexOf(previousPosting) : -1;
+      const postedJournals =
+        previousPosting && postedIndex >= 0
+          ? journals(previousPosting, replay(l, postedIndex), replay(l, postedIndex + 1))
+          : previousPosting
+            ? journals(previousPosting)
+            : '';
       view =
         (firstPosting
           ? '<p class="la-hint">Upcoming journal · ' + firstPosting.title + ' · not yet posted</p>' + journals(firstPosting)
@@ -169,7 +180,7 @@ export function mountLab(root: HTMLElement, signal?: AbortSignal) {
           ? detail(
               'last-journal',
               'Most recent posting · ' + previousPosting.title,
-              journals(previousPosting)
+              postedJournals
             )
           : '') +
         tPanel;
@@ -423,8 +434,13 @@ export function mountLab(root: HTMLElement, signal?: AbortSignal) {
     if (target.tagName === 'SUMMARY') {
       const k = target.parentElement?.dataset.keep;
       if (k) {
-        if ((target.parentElement as HTMLDetailsElement).open) openSections.delete(k);
-        else openSections.add(k);
+        if ((target.parentElement as HTMLDetailsElement).open) {
+          openSections.delete(k);
+          if (k === 'last-journal') closedSections.add(k);
+        } else {
+          openSections.add(k);
+          closedSections.delete(k);
+        }
       }
       return;
     }
