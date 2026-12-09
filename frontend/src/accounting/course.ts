@@ -1,3 +1,4 @@
+import { fasterPayments } from './faster-payments.ts';
 import { firstDeposit } from './foundations.ts';
 import { cashCycle, within, between, exceptions } from './payments.ts';
 import { lending, treasury } from './markets.ts';
@@ -33,4 +34,5 @@ export const course = [
   correspondent,
   exceptions,
   digital,
+  fasterPayments,
 ].map(entry);

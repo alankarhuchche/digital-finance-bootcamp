@@ -9,7 +9,7 @@ export const accountingMeta = {
   layout: 'wide' as const,
   updatedAt: '2026-12-09',
   changeType: 'updated' as const,
-  changeSummary: 'Reworked the chapter openings, navigation and visual treatment across the nine accounting scenarios.',
+  changeSummary: 'Put journals and running balances first, with a UK Faster Payments net settlement example.',
 };
 export default {
   ...accountingMeta,

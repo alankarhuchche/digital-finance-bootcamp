@@ -8,4 +8,5 @@ export const outline = [
   ['correspondent', 'Correspondent banking'],
   ['exceptions', 'Failures & reconciliation'],
   ['digital', 'Digital money'],
+  ['faster-payments', 'UK Faster Payments'],
 ] as const;

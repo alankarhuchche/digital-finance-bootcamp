@@ -12,7 +12,7 @@ export function cashCycle(n: bigint): Lesson {
     min: 1n,
     max: 100000n,
     intro:
-      'Maya comes back for cash. Before the teller opens the drawer, Alder owes her the full balance. After the payout, compare what Alder owes her with the cash the branch still holds.',
+      'The customer comes back for cash. Before the teller opens the drawer, Sending bank owes her the full balance. After the payout, compare what Sending bank owes her with the cash the branch still holds.',
     opening: state(
       { tellerCash: 100000n, vaultCash: 0n, deposits: 100000n },
       { wallet: 0n, till: 100000n, vaultRegister: 0n, maya: 100000n }
@@ -21,15 +21,15 @@ export function cashCycle(n: bigint): Lesson {
     markers: cashMap,
     cashLocations,
     openingText:
-      'Maya has £1,000 on deposit. Teller 01 starts with £1,000 in the drawer. The branch vault starts empty.',
+      'Customer has £1,000 on deposit. Teller 01 starts with £1,000 in the drawer. The branch vault starts empty.',
     stages: [
       event(
         'W01',
         'Withdraw cash',
-        'Maya takes ' +
+        'The customer takes ' +
           money(n) +
-          ' away. Alder reduces its obligation to her and hands over cash from its own assets.',
-        'Withdrawal voucher W01 can be matched to Maya’s debit and the teller payout record.',
+          ' away. Sending bank reduces its obligation to her and hands over cash from its own assets.',
+        'Withdrawal voucher W01 can be matched to Customer’s debit and the teller payout record.',
         {
           journals: [journal('alder', dr('deposits', n), cr('tellerCash', n))],
           changes: [change('maya', -n), change('till', -n), change('wallet', n)],
@@ -48,7 +48,7 @@ export function cashCycle(n: bigint): Lesson {
       event(
         'D02',
         'Redeposit',
-        'Maya later pays the same amount back in. Her account returns to £1,000. Both events remain visible in the journal history.',
+        'The customer later pays the same amount back in. Her account returns to £1,000. Both events remain visible in the journal history.',
         'A new deposit receipt has a different reference from the withdrawal.',
         {
           journals: [journal('alder', dr('tellerCash', n), cr('deposits', n))],
@@ -70,7 +70,7 @@ export function cashCycle(n: bigint): Lesson {
         'Move cash to vault',
         'The teller hands ' +
           money(n) +
-          ' to the vault custodian. Alder still owns the same cash and owes Maya the same deposit. Only the location changes.',
+          ' to the vault custodian. Sending bank still owns the same cash and owes Customer the same deposit. Only the location changes.',
         'Handover V01 links the teller register decrease and vault register increase. Count each location separately.',
         {
           journals: [journal('alder', dr('vaultCash', n), cr('tellerCash', n))],
@@ -80,26 +80,26 @@ export function cashCycle(n: bigint): Lesson {
         }
       ),
     ],
-    question: 'Maya withdraws cash. Which obligation falls?',
+    question: 'Customer withdraws cash. Which obligation falls?',
     choices: [
-      'Alder’s deposit liability',
-      'Alder’s share capital',
-      'Maya’s claim on the central bank rises as a bank deposit',
+      'Sending bank’s deposit liability',
+      'Sending bank’s share capital',
+      'Customer’s claim on the central bank rises as a bank deposit',
     ],
     answer: 0,
-    why: 'Her deposit is the amount Alder still owes her. Cash in hand gives her another way to pay.',
+    why: 'Her deposit is the amount Sending bank still owes her. Cash in hand gives her another way to pay.',
     notes: [
       [
         'Physical cash and commercial bank money',
-        'A bank deposit is a claim on a commercial bank. In this example Maya can exchange it at par for sterling notes and coins. A withdrawal exchanges the two forms.',
+        'A bank deposit is a claim on a commercial bank. In this example Customer can exchange it at par for sterling notes and coins. A withdrawal exchanges the two forms.',
       ],
       [
         'Does a vault handover need a GL entry?',
-        'Alder uses separate cash asset accounts for its tills and vault. The handover debits vault cash and credits teller cash. A bank using one pooled cash GL could move the amount between its location registers with zero change to that GL. Both designs need evidence of the handover.',
+        'Sending bank uses separate cash asset accounts for its tills and vault. The handover debits vault cash and credits teller cash. A bank using one pooled cash GL could move the amount between its location registers with zero change to that GL. Both designs need evidence of the handover.',
       ],
       [
-        'Does the bank keep Maya’s notes separately?',
-        'An ordinary deposit gives Maya a claim for the balance. Alder controls the cash it accepts and can use it for another withdrawal. It must manage cash and liquidity across its customers.',
+        'Does the bank keep the customer’s notes separately?',
+        'An ordinary deposit gives Customer a claim for the balance. Sending bank controls the cash it accepts and can use it for another withdrawal. It must manage cash and liquidity across its customers.',
       ],
     ],
     sources: ['flexcube', 'vaultHandover', 'cashControls', 'ias32', 'm4'],
@@ -115,33 +115,33 @@ export function within(n: bigint): Lesson {
     min: 1n,
     max: 100000n,
     intro:
-      'Maya and Leo both bank at Alder. When Maya pays Leo, the team can prove where the £100 went by checking the two customer accounts. Look at the deposit control to see what the bank owes in total.',
+      'Customer and Beneficiary both bank at Sending bank. When The customer pays Beneficiary, the team can prove where the £100 went by checking the two customer accounts. Look at the deposit control to see what the bank owes in total.',
     opening: state(
       { tellerCash: 80000n, vaultCash: 20000n, deposits: 100000n },
       { till: 80000n, vaultRegister: 20000n, maya: 100000n, leo: 0n }
     ),
     pairs: [],
     markers: [
-      marker('maya', 'Maya', 'person', 'maya'),
-      marker('bank', 'Alder Bank', 'bank', 'deposits'),
-      marker('leo', 'Leo', 'book', 'leo'),
+      marker('maya', 'Customer', 'person', 'maya'),
+      marker('bank', 'Sending bank', 'bank', 'deposits'),
+      marker('leo', 'Beneficiary', 'book', 'leo'),
     ],
-    openingText: 'Alder owes Maya £1,000. Leo has an open account with a zero balance.',
+    openingText: 'Sending bank owes Customer £1,000. Beneficiary has an open account with a zero balance.',
     stages: [
       event(
         'P03-instruct',
         'Give instruction',
-        'Maya tells Alder to pay Leo ' +
+        'Customer tells Sending bank to pay Beneficiary ' +
           money(n) +
-          '. Alder checks the account holder, beneficiary and available balance.',
+          '. Sending bank checks the account holder, beneficiary and available balance.',
         'Instruction captured with both customer identifiers.'
       ),
       event(
         'P03-book',
         'Transfer claim',
-        'Alder now owes Leo ' +
+        'Sending bank now owes Beneficiary ' +
           money(n) +
-          ' more and Maya the same amount less. The aggregate deposit control is unchanged.',
+          ' more and Customer the same amount less. The aggregate deposit control is unchanged.',
         'Both named customer entries match one transfer instruction. No external settlement obligation arises.',
         {
           journals: [journal('alder', dr('deposits', n), cr('deposits', n))],
@@ -151,10 +151,10 @@ export function within(n: bigint): Lesson {
         }
       ),
     ],
-    question: 'How much central bank money must Alder send for this payment?',
+    question: 'How much central bank money must Sending bank send for this payment?',
     choices: ['The payment amount', '£0', 'Half the payment amount'],
     answer: 1,
-    why: 'Both deposit claims sit on Alder’s books. Only the customer allocation changes.',
+    why: 'Both deposit claims sit on Sending bank’s books. Only the customer allocation changes.',
     notes: [
       [
         'Why does the same GL account appear twice?',
@@ -162,7 +162,7 @@ export function within(n: bigint): Lesson {
       ],
       [
         'Clearing versus settlement',
-        'Alder can complete an on-us payment by updating its own books. A transfer to another bank introduces a separate obligation between institutions.',
+        'Sending bank can complete an on-us payment by updating its own books. A transfer to another bank introduces a separate obligation between institutions.',
       ],
     ],
     sources: ['framework', 'money'],
@@ -203,7 +203,7 @@ export function railEvents(n: bigint, branch: 'straight' | 'retry' | 'refund' | 
     event(
       ref + '-settle-' + attempt,
       'Settle reserves',
-      'The central bank reduces Alder’s reserve balance and increases Beacon’s. Beacon credits Leo. The external payable is discharged once.',
+      'The central bank reduces Sending bank’s reserve balance and increases Receiving bank’s. Receiving bank credits Beneficiary. The external payable is discharged once.',
       'The settlement ledger confirms final booking for ' +
         ref +
         ', attempt ' +
@@ -225,14 +225,14 @@ export function railEvents(n: bigint, branch: 'straight' | 'retry' | 'refund' | 
     event(
       ref + '-debit',
       'Debit customer',
-      'Alder accepts Maya’s ' +
+      'Sending bank accepts Customer’s ' +
         money(n) +
-        ' instruction to pay Leo at Beacon. Her deposit falls. Alder now carries a payment payable until settlement or a valid refund.',
+        ' instruction to pay Beneficiary at Receiving bank. Her deposit falls. Sending bank now carries a payment payable until settlement or a valid refund.',
       'Instruction and debit recorded. The central bank reserve accounts have the same balances as before.',
       {
         operation: op('pending'),
         mandate: {
-          instruction: { ref, from: 'Maya', to: 'Leo', amount: n, currency: 'GBP' },
+          instruction: { ref, from: 'Customer', to: 'Beneficiary', amount: n, currency: 'GBP' },
           allocations: [{ record: 'maya', sign: -1 }],
         },
         journals: [journal('alder', dr('deposits', n), cr('pending', n))],
@@ -255,8 +255,8 @@ export function railEvents(n: bigint, branch: 'straight' | 'retry' | 'refund' | 
     event(
       ref + '-timeout',
       'Lose the response',
-      'Alder times out. Operations cannot tell from the missing response whether the other system acted. The money remains owed through the payment payable.',
-      'The diagram shows the simulated books. Alder has only its last confirmation. Trace the original reference and attempt. A second debit, refund or resend would risk paying twice.',
+      'Sending bank times out. Operations cannot tell from the missing response whether the other system acted. The money remains owed through the payment payable.',
+      'The diagram shows the simulated books. Sending bank has only its last confirmation. Trace the original reference and attempt. A second debit, refund or resend would risk paying twice.',
       { operation: op('unknown') }
     )
   );
@@ -265,7 +265,7 @@ export function railEvents(n: bigint, branch: 'straight' | 'retry' | 'refund' | 
     event(
       ref + '-reject',
       'Confirm rejection',
-      'The settlement operator gives a definitive rejection for attempt 1. Reserves never moved. The payable remains open until operations resolve Maya’s instruction.',
+      'The settlement operator gives a definitive rejection for attempt 1. Reserves never moved. The payable remains open until operations resolve Customer’s instruction.',
       'Linked rejection received and checked against the settlement record.',
       { operation: op('rejected'), proof: proof('rejected') }
     )
@@ -275,8 +275,8 @@ export function railEvents(n: bigint, branch: 'straight' | 'retry' | 'refund' | 
       ...events,
       event(
         ref + '-refund',
-        'Refund Maya',
-        'Alder releases the payable back to Maya’s deposit. Leo has received nothing. The original debit and this refund remain in history.',
+        'Refund customer',
+        'Sending bank releases the payable back to Customer’s deposit. Beneficiary has received nothing. The original debit and this refund remain in history.',
         'Definitive rejection of attempt 1 linked to a single compensating entry.',
         {
           operation: op('refunded'),
@@ -290,7 +290,7 @@ export function railEvents(n: bigint, branch: 'straight' | 'retry' | 'refund' | 
     event(
       ref + '-retry',
       'Retry once',
-      'Operations submit attempt 2 under the same business reference. The existing payable funds the retry. Maya’s deposit is untouched.',
+      'Operations submit attempt 2 under the same business reference. The existing payable funds the retry. Customer’s deposit is untouched.',
       'New attempt identifier linked to the confirmed failed attempt.',
       { operation: op('pending', 2) }
     ),
@@ -301,20 +301,20 @@ export function between(n: bigint): Lesson {
   return {
     id: 'interbank',
     name: 'Between banks',
-    title: 'When Leo banks elsewhere',
+    title: 'Gross settlement between banks',
     unit: 'GBP',
     default: 10000n,
     min: 1n,
     max: 50000n,
     intro:
-      'Leo now gives Maya an account at Beacon. Alder can debit Maya as soon as it accepts the instruction in this example. Check the two banks’ reserve accounts before calling the payment settled.',
+      'Beneficiary now gives Customer an account at Receiving bank. Sending bank can debit Customer as soon as it accepts the instruction in this example. Check the two banks’ reserve accounts before calling the payment settled.',
     opening: railOpening(),
     openingText:
-      'Maya has £900 at Alder. Alder has £500 of reserves and Beacon has £200. The central bank owes each bank its reserve balance.',
+      'Customer has £900 at Sending bank. Sending bank has £500 of reserves and Receiving bank has £200. The central bank owes each bank its reserve balance.',
     markers: [
-      marker('a', 'Alder Bank', 'bank', 'aRes'),
+      marker('a', 'Sending bank', 'bank', 'aRes'),
       marker('cb', 'Central bank', 'bank', 'rA'),
-      marker('b', 'Beacon Bank', 'bank', 'bRes'),
+      marker('b', 'Receiving bank', 'bank', 'bRes'),
     ],
     pairs: reservePairs,
     rail: {
@@ -327,14 +327,14 @@ export function between(n: bigint): Lesson {
       centralReceiver: 'rB',
     },
     stages: railEvents(n, 'straight'),
-    question: 'Which record proves that Beacon received settlement funds?',
-    choices: ['The instruction', 'Maya’s debit', 'The final reserve posting'],
+    question: 'Which record proves that Receiving bank received settlement funds?',
+    choices: ['The instruction', 'Customer’s debit', 'The final reserve posting'],
     answer: 2,
     why: 'Here the settlement asset is central bank money. Its authoritative posting changes both participants’ reserve balances.',
     notes: [
       [
         'Customer money and reserve money',
-        'Maya’s deposit is Alder’s liability. Alder’s reserves are its asset and the central bank’s liability. A customer cannot spend a bank’s reserve account.',
+        'Customer’s deposit is Sending bank’s liability. Sending bank’s reserves are its asset and the central bank’s liability. A customer cannot spend a bank’s reserve account.',
       ],
       [
         'Clearing, settlement and availability',
@@ -356,7 +356,7 @@ export function exceptions(n: bigint, choice: string): Lesson {
     name: 'Failures & reconciliation',
     title: 'The missing confirmation',
     intro:
-      'Maya sees the debit, but the payments team has no settlement confirmation. Would you retry, refund or wait? Follow the payable and check what evidence makes each decision possible.',
+      'Customer sees the debit, but the payments team has no settlement confirmation. Would you retry, refund or wait? Follow the payable and check what evidence makes each decision possible.',
     stages: railEvents(n, choice === 'late' ? 'late' : choice === 'refund' ? 'refund' : 'retry'),
     question: 'A payment timed out. What evidence permits a refund in this example?',
     choices: ['The timer expired', 'A linked, definitive rejection', 'The two daily totals agree'],

@@ -120,8 +120,10 @@ test('a delayed statement and an external Vostro explain one funded account', ()
     statement: 0n,
   });
   positions(replay(l, 2), { statement: 80000n, fundStmt: 120000n });
-  positions(replay(l, 3), {
+  positions(replay(l, 3), { nostro: 80000n, vostro: 80000n, usdRemittancePayable: 40000n, mayaUSD: 60000n, leoUSD: 0n });
+  positions(replay(l, 4), {
     nostro: 40000n,
+    usdRemittancePayable: 0n,
     vostro: 40000n,
     mayaUSD: 60000n,
     leoUSD: 40000n,
@@ -222,7 +224,7 @@ test('omission, duplicate, wrong order and extra GL mirrors cannot hide behind a
   );
   const discrepancy = structuredClone(c.stages.at(-1)!);
   discrepancy.statementItems![0].to = 'Someone else';
-  assert.throws(() => apply(replay(c, 4), discrepancy, c.pairs), /wrong beneficiary/);
+  assert.throws(() => apply(replay(c, 5), discrepancy, c.pairs), /wrong beneficiary/);
 });
 test('equal totals conceal offsetting amounts, wrong payees, wrong currency and duplicate plus missing IDs', () => {
   const rows: Item[] = [
@@ -295,4 +297,11 @@ test('every step and movement replays at exact-penny limits and at interior valu
         assert.deepEqual(replay(l, 0), l.opening);
       }
     }
+});
+
+test('Faster Payments customer credit precedes net reserve settlement', () => {
+  const l = lesson('faster-payments');
+  positions(replay(l, 1), { maya: 80000n, leoB: 10000n, pending: 10000n, bClearingReceivable: 10000n, aRes: 50000n, bRes: 20000n });
+  positions(replay(l, 2), { maya: 85000n, leoB: 5000n, aClearingReceivable: 5000n, bClearingPayable: 5000n, aRes: 50000n, bRes: 20000n });
+  positions(close(l), { maya: 85000n, leoB: 5000n, pending: 0n, aClearingReceivable: 0n, bClearingReceivable: 0n, bClearingPayable: 0n, aRes: 45000n, bRes: 25000n, rA: 45000n, rB: 25000n });
 });

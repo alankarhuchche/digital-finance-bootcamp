@@ -3,7 +3,7 @@ import { writeHistory } from '../utils/navigation.ts';
 import { course } from './course.ts';
 import { accounts, bookNames, money, decimal, parseAmount, symbol, value } from './model.ts';
 import type { Book } from './model.ts';
-import { replay, report } from './engine.ts';
+import { replay } from './engine.ts';
 import { diagram, journals, balances, financials, tAccount, evidence } from './views.ts';
 import { sources } from './sources.ts';
 import { glyph } from './art.ts';
@@ -158,8 +158,13 @@ export function mountLab(root: HTMLElement, signal?: AbortSignal) {
     if (lens === 'journal') {
       const previousPosting =
         e && !e.journals.length ? s.history.findLast((h) => h.journals.length > 0) : undefined;
+      const firstPosting = !previousPosting && !e?.journals.length && l.cashLocations
+        ? l.stages.find((stage) => stage.journals.length > 0)
+        : undefined;
       view =
-        journals(e) +
+        (firstPosting
+          ? '<p class="la-hint">Upcoming journal · ' + firstPosting.title + ' · not yet posted</p>' + journals(firstPosting)
+          : journals(e, b, s)) +
         (previousPosting
           ? detail(
               'last-journal',
@@ -173,30 +178,12 @@ export function mountLab(root: HTMLElement, signal?: AbortSignal) {
     if (lens === 'reports') view = compareControls + financials(compareBase, s, selectedBook);
     if (lens === 'checks')
       view = evidence(l, s, e, fault, countsByStep.get(cursor) ?? {}, wrongCustomer);
-    const publicMoney = value(s, 'wallet') + value(s, 'maya');
     const dollarPosition = value(s, 'usdFunds') - value(s, 'usdDeposits');
     const exposure =
       '<div class="la-public"><b>Net dollar position ' +
       money(dollarPosition, 'USD') +
       '</b><span>Dollar settlement assets less customer dollar deposits.</span></div>';
-    const outcome =
-      l.id === 'fundamentals'
-        ? '<div class="la-public"><b>Maya can spend ' +
-          money(publicMoney) +
-          '</b><span>' +
-          money(value(s, 'wallet')) +
-          ' in cash + ' +
-          money(value(s, 'maya')) +
-          ' on deposit. ' +
-          (cursor >= 2
-            ? 'The deposit replaces cash in public hands. Net new money £0. Alder earns ' +
-              money(report(s, 'alder').profit) +
-              '.'
-            : 'Both forms count as her money.') +
-          '</span></div>'
-        : l.id === 'fx'
-          ? exposure
-          : '';
+    const outcome = l.id === 'fx' ? exposure : '';
     const choices = l.choices
       .map(
         (x, i) =>
@@ -288,7 +275,6 @@ export function mountLab(root: HTMLElement, signal?: AbortSignal) {
             .join('') +
           '</select></label>'
         : '') +
-      diagram(l, b, s, e, animateMovement) +
       '<div class="la-play"><button type="button" class="la-round" id="la-prev" aria-label="Previous step" ' +
       (cursor === 0 ? 'disabled' : '') +
       '>' +
@@ -355,7 +341,7 @@ export function mountLab(root: HTMLElement, signal?: AbortSignal) {
       '</p>' +
       outcome +
       '</div>' +
-      '<div class="la-inspect"><h3>Inspect the books</h3><div class="la-tabs" role="group" aria-label="Accounting views">' +
+      '<div class="la-inspect"><h3>General ledger and controls</h3><div class="la-tabs" role="group" aria-label="Accounting views">' +
       tabs
         .map(
           ([k, t]) =>
@@ -373,6 +359,7 @@ export function mountLab(root: HTMLElement, signal?: AbortSignal) {
       '</div><div class="la-panel">' +
       view +
       '</div></div>' +
+      diagram(l, b, s, e, animateMovement) +
       detail(
         'history',
         'Transaction history · ' + s.history.length,

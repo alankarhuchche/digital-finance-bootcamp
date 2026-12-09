@@ -9,7 +9,7 @@ from playwright.sync_api import sync_playwright
 
 FRONTEND = Path(__file__).resolve().parents[2]
 TOPIC = "/topic/bank-accounting"
-SLUGS = ["fundamentals", "cash", "on-us", "interbank", "lending", "fx", "correspondent", "exceptions", "digital"]
+SLUGS = ["fundamentals", "cash", "on-us", "interbank", "lending", "fx", "correspondent", "exceptions", "digital", "faster-payments"]
 TABS = ["journal", "balances", "reports", "checks"]
 
 
@@ -45,17 +45,17 @@ def run(args):
         assert el(".topic-header h1").inner_text() == "How bank accounting works"
         assert el(".share-actions").is_visible()
         assert page.title().startswith("How bank accounting works")
-        assert el(".la-directory nav button").count() == 9
+        assert el(".la-directory nav button").count() == len(SLUGS)
         if args.screens:
             page.screenshot(path=args.screens / "desktop-opening.jpg", quality=84)
 
         el("#la-next").click()
         el("#la-next").click()
         assert el(".la-panel tbody tr").count() == 2
-        assert "Maya’s deposit" in el(".la-panel").inner_text()
-        assert [n.inner_text() for n in el(".la-nodes strong").all()] == ["Maya", "Teller drawer", "Branch vault"]
-        assert el(".la-flow > span").inner_text() == "Maya → Teller drawer"
-        assert "Maya’s account" in el(".la-book-link").inner_text()
+        assert "Customer’s deposit" in el(".la-panel").inner_text()
+        assert [n.inner_text() for n in el(".la-nodes strong").all()] == ["Customer", "Teller drawer", "Branch vault"]
+        assert el(".la-flow > span").inner_text() == "Customer → Teller drawer"
+        assert "Customer’s account" in el(".la-book-link").inner_text()
         assert el(".la-route.revealed").count() == 1
         el("#la-tab-checks").click()
         assert el(".la-route.revealed").count() == 0
@@ -67,7 +67,7 @@ def run(args):
             assert outcome in el("#la-count-result-till").inner_text()
         el("#la-cash-sample").select_option("other")
         assert "Wrong customer" in page.get_by_role("table", name="Cash voucher matched to customer detail").inner_text()
-        assert "Maya’s account £1,000" in el(".la-book-link").inner_text()
+        assert "Customer’s account £1,000" in el(".la-book-link").inner_text()
         el("#la-tab-journal").click()
         el("summary", has_text="Explore a T-account").click()
         el("#la-account").select_option("deposits")
@@ -82,9 +82,9 @@ def run(args):
         assert "£0" in el(".la-equation").inner_text()
         el(".la-panel summary", has_text="Trial balance").click()
         assert page.get_by_role("table", name="Trial balance").is_visible()
-        el("#la-choice-0").click()
+        el("#la-choice-1").click()
         assert "Try another answer" in el(".la-quiz").inner_text()
-        el("#la-choice-1").focus()
+        el("#la-choice-0").focus()
         page.keyboard.press("Enter")
         assert "Correct." in el(".la-quiz").inner_text()
         el("#la-edit").click()
@@ -116,7 +116,7 @@ def run(args):
         el("#la-ch-1").click()
         el("#la-step-3").click()
         assert el(".la-flow > span").inner_text() == "Teller drawer → Branch vault"
-        assert "Maya’s account £1,000" in el(".la-book-link").inner_text()
+        assert "Customer’s account £1,000" in el(".la-book-link").inner_text()
         el("#la-tab-checks").click()
         for loc, observed in [("till", "800"), ("vaultRegister", "200")]:
             el("#la-count-" + loc).fill(observed)

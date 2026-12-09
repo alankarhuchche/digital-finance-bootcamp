@@ -60,10 +60,11 @@ export function plannedRefs(id: string, variant: string): string[] {
     fundamentals: 'D01-open D01-post D01-match',
     cash: 'W01 D02 V01',
     'on-us': 'P03-instruct P03-book',
+    'faster-payments': 'FPS-out FPS-back FPS-net',
     interbank: 'P-104-debit P-104-clear P-104-settle-1',
     lending: 'L01-draw L01-spend L01-earn L01-accrue L01-principal L01-interest',
     fx: 'FX01-quote FX01-book FX01-price FX01-cover',
-    correspondent: 'C-71-fund C-71-stmt C-72-pay C-73-sweep C-73-stmt',
+    correspondent: 'C-71-fund C-71-stmt C-72-debit C-72-pay C-73-sweep C-73-stmt',
     digital: 'T-91-issue T-92-move T-93-redeem S-94-issue S-95-redeem',
   };
   if (id === 'exceptions') {
