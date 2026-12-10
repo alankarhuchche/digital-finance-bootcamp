@@ -24,6 +24,7 @@ import { renderChapter, renderChapterNav } from '../viz/chapters';
 import { renderStatusCards } from '../viz/statusCards';
 import { renderUseCaseAtlas } from '../viz/useCaseAtlas';
 import { renderChatWidget } from '../chat';
+import { passages, reference } from '../assistant/pageText';
 import { buildTopicLink, buildTopicSummaryText, buildLinkedInSnippet, copyAndToast, isPlainClick } from '../utils/share';
 import { enhanceTerms } from '../viz/termHelp';
 
@@ -35,7 +36,7 @@ function formatTopicDate(iso: string): string {
 
 export async function renderModule(container: HTMLElement, mod: ModuleContent, signal: AbortSignal, custom?: {
   mountLab: (body: HTMLElement, signal: AbortSignal) => void;
-  accountingChatContext: () => string;
+  chapterTexts: () => { heading: string; body: string }[];
 }): Promise<void> {
   // Apply or remove wide layout class before rendering
   container.classList.toggle('topic-layout-wide', mod.layout === 'wide');
@@ -92,12 +93,14 @@ export async function renderModule(container: HTMLElement, mod: ModuleContent, s
   // Once a topic starts using chapter headings, block headings inside chapters drop to h3.
   let inChapter = false;
   const headings = new Map(topicSections(mod.blocks).map(section => [section.index, section.id]));
+  const sections: HTMLElement[] = [];
   custom?.mountLab(body, signal);
   for (const [index, block] of (custom ? [] : mod.blocks).entries()) {
     if (block.kind === 'chapter') inChapter = true;
     const section = document.createElement('section');
     section.className = 'block';
     body.appendChild(section);
+    sections.push(section);
     await renderBlock(section, block, topicUrl, inChapter ? 'h3' : 'h2', headings.get(index));
     if (signal.aborted) return;
   }
@@ -145,7 +148,19 @@ export async function renderModule(container: HTMLElement, mod: ModuleContent, s
     });
   });
 
-  renderChatWidget(container, mod.id, mod.title, custom ? [{ kind: 'text', body: custom.accountingChatContext() }] : mod.blocks, {
+  const referenceFor = (question: string): string => {
+    // The lab draws one step of one chapter at a time, so the assistant gets the screen and every chapter.
+    const blocks: ContentBlock[] = custom
+      ? [{ kind: 'text', heading: 'On screen now', body: body.innerText }, ...custom.chapterTexts().map(text => ({ kind: 'text' as const, ...text }))]
+      : mod.blocks;
+    const inView = (index: number): boolean => {
+      if (custom) return index === 0;
+      const box = sections[index].getBoundingClientRect();
+      return box.top < innerHeight * 0.7 && box.bottom > innerHeight * 0.2;
+    };
+    return reference(mod, passages(blocks, index => sections[index].innerText, inView), question);
+  };
+  renderChatWidget(container, mod.id, mod.title, referenceFor, {
     serverContext: mod.chat?.context === 'server',
     suggestions: mod.chat?.suggestions,
   });

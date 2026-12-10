@@ -298,11 +298,6 @@
   from { opacity: 0.45; }
   to { opacity: 1; }
 }
-.accounting-lab #app.accounting-topic .chat-fab {
-  position: static;
-  animation: none;
-  margin-top: 16px;
-}
 /* At this width the site's fixed menu button covers the top 46px, so a chapter jump stops below it. */
 @media (max-width: 768px) {
   #app.accounting-topic { padding-top: 64px; }

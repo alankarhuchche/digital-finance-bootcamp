@@ -276,10 +276,10 @@ Visit the Service URL from step 7 and check, in order:
    bar should move (this is pure `localStorage`, so it'll work even if
    Firestore is misconfigured — a failing counter doesn't mean progress
    tracking is broken too, they're independent)
-4. **Open a topic and click the `?` chat button** — type a short question
-   about the topic content and verify a relevant answer appears. If the
-   Gemini key is not wired, the chat panel shows
-   "Chat is not available in this environment yet" rather than a raw error.
+4. **Open a topic and click the robot at the bottom right.** Type a short
+   question about the topic and check that a relevant answer appears. If the
+   Gemini key is not wired, the robot doesn't invite questions, and answers
+   "I can’t answer questions here yet" if asked.
 5. **Submit the contact form** with a real email of your own as the
    "reply-to" field, and check that the email actually arrives at
    `alankarhuchche@gmail.com` — this is the one part of the whole app that

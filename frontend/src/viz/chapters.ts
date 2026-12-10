@@ -30,6 +30,7 @@ export function renderChapter(container: HTMLElement, spec: ChapterSpec): void {
   const ask = container.querySelector<HTMLButtonElement>('.chh-ask');
   const question = spec.ask;
   if (ask && question) {
+    ask.dataset.question = question;
     ask.addEventListener('click', () => {
       if (!openChatWithQuestion(question)) ask.hidden = true;
     });

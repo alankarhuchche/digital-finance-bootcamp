@@ -1,7 +1,7 @@
 // gbtdStoryText.ts
-// Plain-text versions of the GBTD topic's interactive blocks, for the site chat's
-// topic context. Kept apart from the content itself so the chat bundle, which loads
-// on every page, doesn't carry the GBTD copy.
+// Plain-text versions of the GBTD topic's interactive blocks, for the page assistant.
+// Kept apart from the content itself so the assistant's code, which loads on every
+// topic page, doesn't carry the GBTD copy.
 
 import type { GbtdHookSpec, GbtdSceneSpec, UseCaseAtlasSpec } from '../types';
 
@@ -9,8 +9,8 @@ const strip = (html: string): string => html.replace(/<[^>]+>/g, '');
 
 export function gbtdHookPlainText(spec: GbtdHookSpec): string {
   return spec.tabs.map(t => [
-    `Who goes first: ${t.tab}. ${t.intro}`,
-    ...Object.values(t.choices).map(c => strip(c.outcome)),
+    `Who goes first: ${t.tab}. ${t.intro} In the picture: ${[`${t.payer.name} (${t.payer.sub})`, `${t.payee.name} (${t.payee.sub})`, t.itemLabel, t.midLabel].filter(Boolean).join(', ')}.`,
+    ...Object.values(t.choices).map(c => `${c.label}: ${strip(c.outcome)}`),
     strip(t.copy),
   ].join('\n')).join('\n') + '\n' + strip(spec.lens);
 }
@@ -20,5 +20,10 @@ export function gbtdScenePlainText(spec: GbtdSceneSpec): string {
 }
 
 export function useCaseAtlasPlainText(spec: UseCaseAtlasSpec): string {
-  return spec.items.map(i => `${i.title} (${i.statusLabel}; ${i.reach === 'inside' ? 'inside one bank' : 'between banks'}; for ${i.audience}): ${strip(i.summary)} Today: ${i.today} Tokens add: ${i.adds} Watch: ${i.watch}`).join('\n');
+  return [
+    ...spec.cells.map(c => `${c.label}${c.status ? ` (${c.status.label})` : ''}: ${strip(c.text)}`),
+    ...spec.items.map(i => `${i.title} (${i.statusLabel}; ${i.reach === 'inside' ? 'inside one bank' : 'between banks'}; for ${i.audience}): ${strip(i.summary)} Today: ${i.today} Tokens add: ${i.adds} Watch: ${i.watch}${i.aside ? ` ${i.aside}.` : ''}`),
+    ...(spec.emptyNotes ?? []).map(n => n.text),
+    spec.footnote ?? '',
+  ].join('\n');
 }

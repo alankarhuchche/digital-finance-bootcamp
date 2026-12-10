@@ -381,7 +381,6 @@ Add share/export: copy link, copy insight, LinkedIn share
 | What | Why |
 |------|-----|
 | Backend architecture (Quarkus) | Working. No reason to change. |
-| Chat widget | Working. Don't change interaction model until Rail Explorer is validated. |
 | Quiz system | Working. Could evolve later but not a priority. |
 | Content model refactor (module → topic naming in code) | Cosmetic. The UI already says "topic." Internal variable names don't affect users. |
 | CI/CD | Manual deploy is fine for this project stage. |

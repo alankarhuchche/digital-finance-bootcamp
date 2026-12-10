@@ -37,7 +37,7 @@ Deleted with the owner's approval on 12 November 2026: the superseded three-mode
 ### Open points for the owner, in addition to §8
 
 1. Accept the site-wide `#app` phone fix, or split it into its own change.
-2. The chat context is capped at 8,000 characters, so questions about later chapters get less page context.
+2. The chat context is capped at 8,000 characters, so questions about later chapters get less page context. Resolved on 10 December 2026: each question is sent with the passages closest to it, from anywhere on the page.
 3. The Deposit tokens page says trade finance works today. This research found no verified trade-finance use of tokenised deposits.
 4. Re-verify dates before publishing: the digital pound decision, DIGIT, and GBTD's 2027 plans.
 
@@ -495,7 +495,7 @@ Console and network errors during the run (deduplicated): `Failed to load resour
 | 10 | Cross-link from topic 21 (Deposit tokens) to GBTD | Would change another topic, which the workflow contract prohibits without approval | Owner approval |
 | 11 | Shared-file touches: `chat.ts` (new export and one block case) and the wide-layout rules in `style.css` | The contract asks for shared changes to be approved; both affect only the GBTD page | Owner approval |
 | 12 | Real-device check (iOS Safari, Android Chrome) | Evidence is headless desktop Chrome with mobile emulation | Manual check before release |
-| 13 | Site-wide chat button pulses indefinitely (`fabPulse`) and floats over page content on phones | Pre-existing on every topic and outside this PR. The premium-visual gate discourages animation that loops without interaction. | Separate site-wide decision |
+| 13 | Site-wide chat button pulses indefinitely (`fabPulse`) and floats over page content on phones | Pre-existing on every topic and outside this PR. The premium-visual gate discourages animation that loops without interaction. | Resolved on 10 December 2026: the page assistant that replaced the button stays still unless used, and readers can hide it |
 
 ## 9. Suggested next phase
 
