@@ -227,7 +227,7 @@ export function international(n: bigint): Lesson {
     notes: [
       [
         'One account, two books',
-        'The correspondent holds the sending bank’s dollars as a Vostro liability. The sending bank carries the same balance as its Nostro asset. The two must agree, and the statement is how the sending bank checks.',
+        'The correspondent holds the sending bank’s dollars as a Vostro liability. The sending bank carries the same balance as its Nostro asset and reconciles the two each time a statement arrives. An item booked on one side and not yet on the other is dated and followed up until it clears. The reconciliation is done by someone who neither posts entries nor trades FX.',
       ],
       [
         'When the FX margin is recognised',
@@ -239,10 +239,10 @@ export function international(n: bigint): Lesson {
       ],
       [
         'When the sending bank posts',
-        'This example clears the payable when the debit notification arrives. Debit notifications are optional and agreed bilaterally. Some banks credit the Nostro when they send and rely on the statement instead. Either way the statement must agree before the item closes.',
+        'This example clears the payable when the correspondent’s debit notification arrives, so the Nostro and the Vostro agree at every step. Debit notifications are optional and agreed bilaterally. Other banks credit the Nostro when they release the payment. Until the correspondent’s statement shows the debit, the payment is then a reconciling item between the two books. Either way the statement must match before the item closes.',
       ],
     ],
-    sources: ['correspondent', 'swiftIso', 'gpi', 'gpiCodes', 'camt054', 'fx', 'ifrs9', 'ifrs15'],
+    sources: ['correspondent', 'swiftIso', 'gpi', 'gpiCodes', 'camt054', 'dueFrom', 'fx', 'ifrs9', 'ifrs15'],
   };
 }
 // The investigation outcomes the reader can choose. 'late' is the default: the right call was to wait.
@@ -449,13 +449,13 @@ export function missingConfirmation(n: bigint, choice: string): Lesson {
       ],
       [
         'A reconciliation that balances and is still wrong',
-        'On the final statement try the samples. A wrong reference, or an overstated debit offset by an unrelated credit, leaves the closing balance equal to the Nostro. Only matching each entry by reference, direction and amount finds them.',
+        'On the final statement try the samples. A wrong reference, or an overstated debit offset by an unrelated credit, leaves the closing balance equal to the Nostro. Only matching each entry by reference, direction and amount finds them. The payment case can still close on the debit notification and the credit confirmation. Each failed entry stays open as a reconciling item until the correspondent explains or corrects it.',
       ],
       [
         'Refund terms',
         'Bank terms decide whether a refund restores the original sterling amount or converts the returned dollars at a new rate. This lab restores the sterling amount and reverses the margin.',
       ],
     ],
-    sources: ['gpi', 'gpiCodes', 'camt054', 'correspondent', 'ifrs9', 'trial'],
+    sources: ['gpi', 'gpiCodes', 'camt054', 'dueFrom', 'correspondent', 'ifrs9', 'trial'],
   };
 }

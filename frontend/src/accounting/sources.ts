@@ -30,6 +30,11 @@ export const sources: Record<string, [string, string, string]> = {
     'Teller and vault cash verification',
     'https://publishedguides.ncua.gov/examiner/content/examinersguide/CashOperations/Exam%20Procedures.htm',
   ],
+  tellerCash: [
+    'Federal Reserve',
+    'Commercial Bank Examination Manual · 2310.3 and 2310.4, teller differences cleared daily',
+    'https://www.federalreserve.gov/publications/supervision_cbem.htm',
+  ],
   bookShortage: [
     'Oracle Banking Branch',
     'Book Shortage · teller difference to a cash shortage GL',
@@ -91,6 +96,11 @@ export const sources: Record<string, [string, string, string]> = {
     'BNY',
     'ISO 20022 deep dive on camt.054 · optional debit and credit notification',
     'https://www.bny.com/content/dam/bnymellon/documents/pdf/iso-20022/learning-guide-module9.pdf',
+  ],
+  dueFrom: [
+    'Federal Reserve',
+    'Commercial Bank Examination Manual · 2320.3 and 2320.4, nostro reconciliation and reconciling items',
+    'https://www.federalreserve.gov/publications/supervision_cbem.htm',
   ],
   tokens: ['BIS', 'Stablecoins versus tokenised deposits', 'https://www.bis.org/publ/bisbull73.htm'],
 };

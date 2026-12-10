@@ -242,8 +242,10 @@ test('5 · a failed statement sample is never shown as matched elsewhere on the 
 
   const late = chapter('exceptions', 'late');
   assert.match(views(late, 'clean').decide, /Close<\/[^>]+>.*?Allowed/s);
+  // A statement break is a reconciling item of its own. It does not hold a payment case that the
+  // debit notification and the credit confirmation have already proven.
   const offset = views(late, 'offset');
-  assert.match(offset.decide, /Blocked · P-205 fails the statement check/);
-  assert.doesNotMatch(offset.decide, /Close<\/[^>]+>(?:(?!<\/tr>).)*Allowed/s);
+  assert.match(offset.decide, /Allowed · the statement break stays open on its own/);
+  assert.deepEqual(offset.open, ['P-205 · wrong amount', 'C-77 · unexpected reference']);
   assert.match(offset.trail, /camt\.053 · wrong amount/);
 });

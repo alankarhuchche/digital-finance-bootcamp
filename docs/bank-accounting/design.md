@@ -85,7 +85,7 @@ Evidence: customer credit rests on the receiving bank accepting each payment, cl
 | Treasury restores the Nostro | Dr Nostro $1,200 booked £960 ($1,800 → $3,000) · Cr reserves £960 (£2,000 → £1,040) | Dr Federal Reserve balance $1,200 ($3,000 → $4,200) · Cr Vostro $1,200 ($1,800 → $3,000) |
 | Reconcile the statement | No posting. camt.053 shows P-205 debit $1,200 and FX-311 credit $1,200. Statement $3,000 equals the Nostro | No posting |
 
-Nostro and Vostro agree at every step. Closing profit £40.
+Nostro and Vostro agree at every step, because the sending bank posts only on the correspondent's notification. Closing profit £40.
 
 Statement samples: both entries missing, or the P-205 debit reported as P-250. Both leave the statement closing at $3,000, equal to the Nostro, and both fail item matching.
 
@@ -99,6 +99,6 @@ After the debit and pacs.008, no debit notification, rejection or credit confirm
 | Rejection, then refund | Dr payable $1,200 (£960) · Dr FX income £40 · Cr deposits £1,000 | Customer £2,000 · payable $0 · FX income £0 · Nostro $3,000 · Beneficiary $0 |
 | Rejection, then retry | Attempt 2 under P-205 with no new customer debit, then the settlement postings | Customer £1,000 · Nostro $1,800 · Beneficiary $1,200 · attempt 2 |
 
-Statement samples after settlement: P-205 reported as P-250, or P-205 reported at $1,250 with an unrelated $50 credit. Both leave the statement closing at $1,800, equal to the Nostro, and both fail item matching. While the payment's own entry fails, closing the case is blocked even though the debit notification and credit confirmation are on file. That block is this lab's control design.
+Statement samples after settlement: P-205 reported as P-250, or P-205 reported at $1,250 with an unrelated $50 credit. Both leave the statement closing at $1,800, equal to the Nostro, and both fail item matching. The payment case can still close on the debit notification and the credit confirmation. Each failed entry stays open as its own reconciling item until the correspondent explains or corrects it.
 
 See also the [claim register](research.md), the [counter cash deposit walkthrough](cash-deposit-platform.md) and the [release checkpoint](checkpoint.md).

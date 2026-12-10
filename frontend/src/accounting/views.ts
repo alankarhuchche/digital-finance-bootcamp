@@ -350,7 +350,8 @@ export function countPanel(l: Lesson, s: State, counts: Record<string, bigint>) 
     })
     .join('');
 }
-// A difference is an open exception. The booked balances stay as recorded until someone explains it.
+// A difference is an open exception. The lab's day ends before the drawer is balanced, so the booked
+// balances stay as recorded. A bank books the difference to a cash shortage or overage account at balancing.
 export function countResult(diff: bigint | undefined, currency: Currency) {
   if (diff === undefined) return 'No count entered.';
   if (diff === 0n) return 'Count matches the register.';
@@ -441,7 +442,9 @@ export function openItems(l: Lesson, b: State, s: State, e: Event | undefined, c
     open.push({
       text: issue,
       warn: true,
-      note: check!.agrees ? 'Item check failed while the closing balance agrees.' : 'Item check failed and the closing balance differs.',
+      note:
+        (check!.agrees ? 'The closing balance agrees, so only the item check finds this. ' : 'The closing balance differs as well. ') +
+        'Reconciliation dates it, raises it with the correspondent and tracks it apart from the payment.',
     });
   const receipt = l.cashLocations ? s.history.flatMap((h) => cashItems(h) ?? []) : [];
   if (ctx.wrongCustomer && receipt.length)
@@ -453,9 +456,11 @@ export function openItems(l: Lesson, b: State, s: State, e: Event | undefined, c
       text: 'Teller 01 drawer · ' + size + (x.difference < 0n ? ' short' : ' over') + ' at the count after ' + x.at + ' · exception open',
       warn: true,
       note:
-        'Booked balances stay as posted. Customer’s account shows ' +
+        'Booked balances stay as posted until the drawer is balanced. Customer’s account shows ' +
         native(s, 'maya') +
-        '. If the difference stays unexplained, a bank may book it to a cash shortage account under its own procedure.',
+        '. At balancing the bank books the difference to a cash ' +
+        (x.difference < 0n ? 'shortage' : 'overage') +
+        ' account, so the GL matches the count while it investigates.',
     });
   }
   const owed = customerRecords(s)
@@ -540,11 +545,11 @@ export function decisions(l: Lesson, s: State, failed = new Map<string, string[]
     [
       'Close',
       'Debit notification or statement entry, with the credit confirmation; or a completed refund',
-      contradicted
-        ? 'Blocked · ' + op.ref + ' fails the statement check'
-        : st === 'settled' || st === 'refunded'
-          ? 'Allowed'
-          : 'Blocked · outcome not proven',
+      st === 'settled' || st === 'refunded'
+        ? contradicted
+          ? 'Allowed · the statement break stays open on its own'
+          : 'Allowed'
+        : 'Blocked · outcome not proven',
     ],
   ];
   return (
