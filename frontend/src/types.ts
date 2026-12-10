@@ -1,5 +1,5 @@
 // Shared data contracts for the visualization library.
-// Phase 2C content modules will be authored as JSON matching these shapes.
+// The topic modules in content/modules/ are written in these shapes.
 
 export interface StackLayer {
   id: string;
@@ -176,7 +176,7 @@ export interface ChapterSpec {
   num: string;
   title: string;
   job?: string;           // one line under the title
-  ask?: string;           // question prefilled into the site chat
+  ask?: string;           // question filled in for the page assistant
 }
 
 export interface ChapterNavSpec {

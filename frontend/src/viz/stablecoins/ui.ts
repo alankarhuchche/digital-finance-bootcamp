@@ -56,7 +56,7 @@ export function announce(root: HTMLElement, text: string): void {
   if (live) live.textContent = text;
 }
 
-/** "Ask about this" button: opens the site chat with an editable question and tells it which scene. */
+/** "Ask about this" button: opens the page assistant with an editable question and tells it which scene. */
 export function askButton(label: string): string {
   return `<button type="button" class="sc-ask" data-ask>${esc(label)}</button>`;
 }

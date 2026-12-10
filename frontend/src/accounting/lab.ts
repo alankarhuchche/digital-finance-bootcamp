@@ -28,17 +28,13 @@ import type { CountException } from './views.ts';
 import { sources } from './sources.ts';
 import { glyph } from './art.ts';
 
-export function accountingChatContext(): string {
-  return course
-    .map((chapter) => {
-      const texts = new Set<string>();
-      for (const variant of chapter.variants) {
-        const l = chapter.build(chapter.start, variant);
-        for (const t of [l.title, l.intro, l.assumptions, ...l.stages.map((stage) => stage.text), l.why]) texts.add(t);
-      }
-      return [...texts].join(' ');
-    })
-    .join('\n');
+/** Every chapter's text, for the page assistant: the lab itself shows one step at a time. */
+export function chapterTexts(): { heading: string; body: string }[] {
+  return course.map((chapter, i) => {
+    const lessons = chapter.variants.map((variant) => chapter.build(chapter.start, variant));
+    const texts = lessons.flatMap((l) => [l.intro, l.assumptions, ...l.stages.map((s) => s.text), l.why, ...l.notes.map((n) => n.join(': '))]);
+    return { heading: 'Chapter ' + (i + 1) + ': ' + lessons[0].title, body: [...new Set(texts)].join('\n') };
+  });
 }
 // Reader-facing names for each chapter's variants. The first is the default.
 const variantLabels: Record<string, [string, [string, string][]]> = {

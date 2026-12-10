@@ -86,15 +86,29 @@ Reference this file at the start of any implementation run to locate the files y
 |---|---|
 | `frontend/src/content/modules/26-gbtd.ts` | Page content module: chapter rail, opening summary, nine chapters (chapter heads, status cards, timelines, callouts, comparison evidence board, limits, quiz, all sources), metadata |
 | `frontend/src/data/gbtdStory.ts` | Content for the interactive blocks: "who goes first?" dilemma (`GBTD_HOOK`), six-step scene (`GBTD_SCENE`), use-case atlas (`GBTD_USE_CASES`), with sources |
-| `frontend/src/data/gbtdStoryText.ts` | Plain-text versions of those blocks for the chat context (kept apart so the chat bundle doesn't carry the GBTD copy) |
+| `frontend/src/data/gbtdStoryText.ts` | Plain-text versions of those blocks for the page assistant (kept apart so its bundle doesn't carry the GBTD copy) |
 | `frontend/src/viz/gbtdHook.ts` | Chapter 1: two situations × three choices, one-off WAAPI moves, runner that lands on end states under reduced motion |
 | `frontend/src/viz/gbtdScene.ts` | Chapter 4: the scene that grows. Wide and compact SVG geometry; scroll-driven (≥900px container) or stepper; seqToken-style cancellation |
 | `frontend/src/data/gbtdModel.ts` | Chapter 5 explorer state data (6 success-path stages, pence integers; Sam and Alex) |
 | `frontend/src/viz/gbtdExplorer.ts` | Chapter 5: held-payment explorer with balance bars and a "Bank view" panel |
 | `frontend/src/viz/chapters.ts`, `statusCards.ts`, `useCaseAtlas.ts` | Reusable blocks: `chapter` and `chapter-nav` (sticky rail), `status-cards`, `usecase-atlas` |
-| `frontend/src/chat.ts` | `openChatWithQuestion()` prefill (used by chapter "Ask about this" buttons); chat context text for the new block kinds |
 | `frontend/src/content/registry.ts` | Registry entry `gbtd`, New instruments category after `deposit-tokens` |
 | `REVIEW_REPORT.md` | Branch state, redesign summary (§0), earlier evidence packet and quality-gate results for the GBTD work |
+
+---
+
+## Source files — page assistant (every topic page)
+
+| File | Purpose |
+|---|---|
+| `frontend/src/chat.ts` | The robot and its question panel: states, introduction, asking, hiding and bringing back. `openChatWithQuestion()` fills in a question for "Ask about this" buttons |
+| `frontend/src/assistant/pageText.ts` | What it answers from: reads every block on the page, then picks the passages closest to the question |
+| `frontend/src/assistant/robot.ts`, `sound.ts`, `prefs.ts` | The drawing and its expressions, the synthesised sounds, and the reader's saved choices (met, hidden, muted) |
+| `frontend/src/style.css`, "Page assistant" | All movement, driven by `data-state`, `data-mood` and `data-greeting` |
+| `frontend/tests/assistant/page-text.test.ts` | Runs with `npm test`. Fails if a topic's content doesn't reach the assistant |
+| `frontend/tests/assistant/browser-check.mjs` | Run by hand against the dev server after changing any of the above |
+| `backend/src/main/java/com/dfl/bootcamp/ChatPrompt.java` | What the AI model is told, and the limits on what a browser can send it |
+| `frontend/tests/assistant/ask-live.mjs` | Asks the real model 53 questions. Run by hand after changing the prompt or how passages are picked. Costs money |
 
 ---
 
@@ -113,7 +127,7 @@ Reference this file at the start of any implementation run to locate the files y
 ## Key structural rules (summary)
 
 - Module IDs must be unique. Check `registry.ts` before choosing one.
-- Block kinds must be registered in `frontend/src/types.ts` and `frontend/src/content/render.ts`.
+- Block kinds must be registered in `frontend/src/types.ts` and `frontend/src/content/render.ts`, and their text added to `frontend/src/assistant/pageText.ts`.
 - Category placement is set in the `CATEGORIES` array in `registry.ts`.
 - The `ready: true` flag makes a topic visible. Set to `false` during development.
 - Visual components are plain TypeScript functions — no React or Vue.
