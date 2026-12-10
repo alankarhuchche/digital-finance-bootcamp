@@ -48,6 +48,8 @@ const variantLabels: Record<string, [string, [string, string][]]> = {
       ['late', 'A late confirmation'],
       ['refund', 'A rejection, then a refund'],
       ['retry', 'A rejection, then a corrected resend'],
+      ['cancel', 'A cancellation request, then a refund'],
+      ['recall', 'A cancellation request that arrives too late'],
     ],
   ],
   fx: [
@@ -62,11 +64,11 @@ const variantLabels: Record<string, [string, [string, string][]]> = {
 const refusals: Record<string, [string, string]> = {
   retry: [
     'Try a resend now',
-    'Refused. No rejection of attempt 1 is on file, so the correspondent may still pay it. A resend now could pay Beneficiary twice.',
+    'Refused. No rejection or confirmed cancellation of attempt 1 is on file, so the correspondent may still pay it. A resend now could pay Beneficiary twice.',
   ],
   refund: [
     'Try a refund now',
-    'Refused. No rejection or return is on file. A refund now could leave Customer refunded and Beneficiary paid.',
+    'Refused. No rejection, confirmed cancellation or return is on file. A refund now could leave Customer refunded and Beneficiary paid.',
   ],
 };
 const groups: [string, string][] = [

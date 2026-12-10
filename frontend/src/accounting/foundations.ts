@@ -30,7 +30,7 @@ export const cashNotes: [string, string][] = [
   ],
   [
     'What happens to a shortage?',
-    'A count below the register is the bank’s loss to investigate, not the customer’s. This lab keeps the difference open as an exception and posts nothing. A bank that cannot explain it may book it to a cash shortage account under its own procedure. Customer’s balance does not change either way.',
+    'A count below the register is the bank’s difference to investigate, not the customer’s. This lab’s day ends before the drawer is balanced, so it keeps the difference open as an exception and posts nothing. When a bank balances the drawer, it books the difference to a cash shortage account that day, so the GL matches the count while the investigation runs. Customer’s balance does not change while the bank investigates.',
   ],
 ];
 export function cashCounter(n: bigint): Lesson {
@@ -144,11 +144,11 @@ export function cashCounter(n: bigint): Lesson {
       ),
     ],
     question:
-      'The drawer counts £980 against a register of £1,000. Which record stays at £1,000 whatever the investigation finds?',
+      'The drawer counts £980 against a register of £1,000. Which record stays at £1,000 while the bank investigates?',
     choices: ['Customer’s account', 'Cash on hand in the GL', 'The notes in the drawer'],
     answer: 0,
-    why: 'Customer handed over £1,000 and receipt D01 proves it. The £20 is the bank’s difference to explain. Until then this lab leaves the GL as posted and keeps the exception open.',
+    why: 'Receipt D01 records the £1,000 the bank accepted from Customer, so the £20 is the bank’s difference to explain. This lab’s day ends before the drawer is balanced, so the GL stays as posted and the exception stays open.',
     notes: cashNotes,
-    sources: ['flexcube', 'mambu', 'transferApi', 'cashControls', 'bookShortage', 'ias32', 'framework', 'trial'],
+    sources: ['flexcube', 'mambu', 'transferApi', 'cashControls', 'tellerCash', 'bookShortage', 'ias32', 'framework', 'trial'],
   };
 }

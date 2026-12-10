@@ -52,9 +52,10 @@ export function checkState(s: State, pairs: Lesson['pairs'] = []): void {
 }
 const transitions: Record<'new' | Status, Status[]> = {
   new: ['pending'],
-  pending: ['unknown', 'settled', 'rejected'],
-  unknown: ['settled', 'rejected'],
+  pending: ['unknown', 'settled', 'rejected', 'cancelled'],
+  unknown: ['settled', 'rejected', 'cancelled'],
   rejected: ['pending', 'refunded'],
+  cancelled: ['pending', 'refunded'],
   settled: [],
   refunded: [],
 };
@@ -81,15 +82,15 @@ function controlOperation(s: State, e: Event, op: Operation, rail?: Rail) {
   const prior = s.ops[op.ref];
   if (!transitions[prior?.status ?? 'new'].includes(op.status)) fail('Unsafe settlement transition.');
   const expectedAttempt = prior
-    ? prior.attempt + (prior.status === 'rejected' && op.status === 'pending' ? 1 : 0)
+    ? prior.attempt + ((prior.status === 'rejected' || prior.status === 'cancelled') && op.status === 'pending' ? 1 : 0)
     : 1;
   if (op.attempt !== expectedAttempt) fail('Wrong settlement attempt.');
-  if (op.status === 'settled' || op.status === 'rejected') {
+  if (op.status === 'settled' || op.status === 'rejected' || op.status === 'cancelled') {
     if (
       e.proof?.outcome !== op.status ||
       e.proof.ref !== op.ref ||
       e.proof.attempt !== op.attempt ||
-      !rail.proofs[op.status].includes(e.proof.source)
+      !(rail.proofs[op.status] ?? []).includes(e.proof.source)
     )
       fail('Definitive linked settlement evidence is required.');
   }
@@ -145,12 +146,29 @@ function controlOperation(s: State, e: Event, op: Operation, rail?: Rail) {
   )
     fail('Wrong payment party or amount.');
 }
+// A camt.056 only asks. The correspondent's camt.029 answers it, and only a confirmed cancellation
+// changes the payment. A request needs a payment that can still be stopped or refunded by the
+// beneficiary's bank, and an answer needs a request on file.
+function controlCancellation(s: State, e: Event) {
+  const c = e.cancellation;
+  if (!c) fail('A cancellation needs the correspondent’s answer to a request.');
+  const op = s.ops[c.ref];
+  const asked = s.history.some((h) => h.cancellation?.ref === c.ref && h.cancellation.status === 'requested');
+  if (c.status === 'requested') {
+    if (!op || !['pending', 'unknown', 'settled'].includes(op.status))
+      fail('Nothing is left to cancel for this payment.');
+    if (asked) fail('Duplicate cancellation request.');
+  } else if (!asked) fail('No cancellation request is on file.');
+  if ((c.status === 'cancelled') !== (e.operation?.ref === c.ref && e.operation.status === 'cancelled'))
+    fail('A cancellation answer must match the payment status.');
+}
 export function apply(s: State, e: Event, pairs: Lesson['pairs'] = [], rail?: Rail): State {
   if (!e.id || s.history.some((h) => h.id === e.id)) fail('Duplicate event reference.');
   verifyCashReceipt(e);
   if (e.cashReceipt && s.history.some((h) => h.cashReceipt?.ref === e.cashReceipt!.ref))
     fail('Duplicate counter receipt reference.');
   if (e.operation) controlOperation(s, e, e.operation, rail);
+  if (e.cancellation || e.operation?.status === 'cancelled') controlCancellation(s, e);
   if (e.mandate) {
     const { instruction, allocations } = e.mandate;
     if (!instruction.ref || instruction.amount <= 0n) fail('Invalid instruction amount.');

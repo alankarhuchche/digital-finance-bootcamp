@@ -93,16 +93,48 @@ test('a lagging statement is explained by unreported items, and an agreeing bala
   );
   positions(close(l), { nostro: 300000n, vostro: 300000n, statement: 300000n, leoUSD: 120000n });
 });
-test('silence, definitive rejection, retry and late confirmation each preserve the original obligation', () => {
-  for (const variant of ['late', 'refund', 'retry']) {
+test('silence, rejection, cancellation, retry and late confirmation each preserve the original obligation', () => {
+  for (const variant of ['late', 'refund', 'retry', 'cancel', 'recall']) {
     const l = lesson('exceptions', variant);
     positions(replay(l, 3), { maya: 100000n, usdRemittancePayable: 120000n, nostro: 300000n, leoUSD: 0n });
     const s = close(l);
-    if (variant === 'refund') positions(s, { maya: 200000n, usdRemittancePayable: 0n, nostro: 300000n, leoUSD: 0n });
+    if (variant === 'refund' || variant === 'cancel')
+      positions(s, { maya: 200000n, usdRemittancePayable: 0n, nostro: 300000n, leoUSD: 0n });
     else positions(s, { maya: 100000n, usdRemittancePayable: 0n, nostro: 180000n, vostro: 180000n, leoUSD: 120000n });
     assert.equal(s.ops['P-205'].attempt, variant === 'retry' ? 2 : 1);
   }
 });
+test('a cancellation answer needs a request on file, and a request needs a payment left to cancel', () => {
+  const cancel = lesson('exceptions', 'cancel');
+  const recall = lesson('exceptions', 'recall');
+  const refund = lesson('exceptions', 'refund');
+  const ev = (l: Lesson, id: string) => l.stages.find((e) => e.id === id)!;
+  const at = (l: Lesson, id: string) => replay(l, l.stages.indexOf(ev(l, id)) + 1);
+  const attempt = (s: State, e: Event) => () => apply(s, e, cancel.pairs, cancel.rail);
+  const silent = at(cancel, 'P-205-silent');
+  const asked = at(cancel, 'P-205-request');
+  const answer = ev(cancel, 'P-205-cancel');
+  // An answer with no request on file.
+  assert.throws(attempt(silent, answer), /No cancellation request is on file/);
+  assert.throws(attempt(silent, ev(recall, 'P-205-pending')), /No cancellation request is on file/);
+  // A cancellation proven by the wrong message, or an answer that does not match the payment.
+  assert.throws(
+    attempt(asked, { ...answer, proof: { ...answer.proof!, source: 'payment status report' } }),
+    /Definitive linked settlement evidence/
+  );
+  assert.throws(attempt(asked, { ...answer, operation: undefined, proof: undefined }), /must match the payment status/);
+  assert.throws(attempt(asked, { ...answer, cancellation: undefined }), /answer to a request/);
+  // A second request, and a request once nothing is left to cancel.
+  const again = { ...ev(cancel, 'P-205-request'), id: 'P-205-request-2' };
+  assert.throws(attempt(asked, again), /Duplicate cancellation request/);
+  assert.throws(attempt(at(refund, 'P-205-reject'), again), /Nothing is left to cancel/);
+  // Once the correspondent has paid, it cannot confirm a cancellation.
+  assert.throws(attempt(at(recall, 'P-205-settle-1'), answer), /Unsafe/);
+  // A confirmed cancellation allows a corrected resend as attempt 2, as a rejection does.
+  const s = apply(at(cancel, 'P-205-cancel'), ev(lesson('exceptions', 'retry'), 'P-205-retry'), cancel.pairs, cancel.rail);
+  assert.deepEqual([s.ops['P-205'].status, s.ops['P-205'].attempt], ['pending', 2]);
+});
+
 test('issuer and bank obligations separate on mint, transfer, burn and external coin purchase', () => {
   const l = lesson('digital');
   positions(replay(l, 1), { maya: 90000n, tMaya: 10000n, tokens: 10000n, deposits: 90000n });

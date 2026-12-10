@@ -183,7 +183,7 @@ export interface Mandate {
   instruction: Item;
   allocations: Allocation[];
 }
-export type Status = 'pending' | 'unknown' | 'rejected' | 'settled' | 'refunded';
+export type Status = 'pending' | 'unknown' | 'rejected' | 'cancelled' | 'settled' | 'refunded';
 export interface RailLeg {
   account: string;
   side: Side;
@@ -197,7 +197,8 @@ export interface Rail {
   debit: RailLeg[];
   settled: RailLeg[];
   refunded: RailLeg[];
-  proofs: { settled: string[]; rejected: string[] };
+  // Evidence accepted for each definitive outcome. A rail that cannot be cancelled leaves cancelled out.
+  proofs: { settled: string[]; rejected: string[]; cancelled?: string[] };
 }
 export interface Operation {
   ref: string;
@@ -207,7 +208,7 @@ export interface Operation {
 export interface Proof {
   ref: string;
   attempt: number;
-  outcome: 'settled' | 'rejected';
+  outcome: 'settled' | 'rejected' | 'cancelled';
   source: string;
 }
 export interface Event {
@@ -240,6 +241,8 @@ export interface Event {
   knows?: string[];
   // An inline task for the reader at this step.
   task?: 'count' | 'statement';
+  // A cancellation request for a payment (camt.056), or the correspondent's answer to it (camt.029).
+  cancellation?: { ref: string; status: 'requested' | 'pending' | 'cancelled' };
 }
 export interface State {
   gl: Record<string, bigint>;

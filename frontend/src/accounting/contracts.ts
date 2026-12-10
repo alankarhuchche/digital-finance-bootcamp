@@ -67,12 +67,13 @@ export function expectedRefs(id: string, variant: string): string[] {
     digital: 'T-91-issue T-92-move T-93-redeem S-94-issue S-95-redeem',
   };
   if (id === 'exceptions') {
-    const close =
-      variant === 'refund'
-        ? 'P-205-reject P-205-refund'
-        : variant === 'retry'
-          ? 'P-205-reject P-205-retry P-205-settle-2 P-205-stmt'
-          : 'P-205-settle-1 P-205-stmt';
+    const closes: Record<string, string> = {
+      refund: 'P-205-reject P-205-refund',
+      retry: 'P-205-reject P-205-retry P-205-settle-2 P-205-stmt',
+      cancel: 'P-205-request P-205-cancel P-205-refund',
+      recall: 'P-205-request P-205-settle-1 P-205-pending P-205-stmt',
+    };
+    const close = closes[variant] ?? 'P-205-settle-1 P-205-stmt';
     return ('P-205-debit P-205-send P-205-silent ' + close).split(' ');
   }
   return lists[id].split(' ');

@@ -231,7 +231,7 @@ await check('At the cut-off a resend and a refund are refused and nothing is sen
   await js('__la.goTo("P-205-silent")');
   const history = () => js(`[...document.querySelectorAll('summary')].map((s) => s.textContent).find((t) => /history/i.test(t))`);
   const before = [await history(), await js('__la.card("la-proof-heading")')];
-  expect(before[1].includes('Blocked · no rejection on file'), 'decision table does not block');
+  expect(before[1].includes('Blocked · no rejection or cancellation on file'), 'decision table does not block');
   for (const kind of ['retry', 'refund']) {
     await js(`document.querySelector('[data-try="${kind}"]').click()`);
     const status = await js('__la.text(".la-try .la-check-status")');
@@ -242,6 +242,29 @@ await check('At the cut-off a resend and a refund are refused and nothing is sen
   expect(!evidence.includes('Attempt 2'), 'a second attempt appears in the evidence');
   expect(!(await js('__la.card("la-open-heading")')).includes('attempt 2'), 'a second attempt is open');
   await shot('desktop-missing-confirmation', 'la-proof-heading');
+});
+
+await check('A cancellation request allows no refund until the correspondent confirms it', async () => {
+  await open('?chapter=exceptions');
+  const pick = (v) =>
+    js(`(() => { const s = document.getElementById('la-variant'); s.value = '${v}'; s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+  await pick('cancel');
+  await js('__la.goTo("P-205-request")');
+  await js(`document.querySelector('[data-try="refund"]').click()`);
+  const status = await js('__la.text(".la-try .la-check-status")');
+  expect(status.startsWith('Refused.'), 'refund after the request: ' + status);
+  expect((await js('__la.card("la-proof-heading")')).includes('Sent · no answer yet'), 'request not shown as sent');
+  await js('__la.goTo("P-205-cancel")');
+  expect((await js('__la.card("la-proof-heading")')).includes('Cancelled (camt.029 CNCL)'), 'cancellation missing from the evidence');
+  await js('__la.goTo("P-205-refund")');
+  expect((await js('__la.card("la-open-heading")')).includes('owes Customer £2,000'), 'Customer not refunded');
+  // Too late: the payment closes on its own evidence and the request stays open beside it.
+  await pick('recall');
+  await js('__la.goTo("P-205-pending")');
+  const decide = await js('__la.card("la-proof-heading")');
+  expect(decide.includes('Not allowed · payment settled'), 'refund not refused once paid');
+  expect(decide.includes('Allowed · the cancellation request stays open on its own'), 'close does not keep the request open');
+  expect((await js('__la.card("la-open-heading")')).includes('pending (camt.029 PDCR)'), 'pending request not listed');
 });
 
 await check('A statement sample that fails item matching is never shown as matched', async () => {
