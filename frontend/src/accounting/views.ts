@@ -381,11 +381,23 @@ const statusText: Record<string, string> = {
   pending: 'awaiting confirmation',
   unknown: 'no confirmation by the cut-off',
   rejected: 'rejected, customer still debited',
+  cancelled: 'cancelled, customer still debited',
   settled: 'settled',
   refunded: 'refunded to the customer',
 };
 const advices = (s: State) => s.history.flatMap((h) => (h.advice ? [h.advice] : []));
 const reported = (s: State) => s.history.flatMap((h) => h.statementItems ?? []);
+// The latest cancellation request or answer for each payment.
+const cancellations = (s: State) => {
+  const latest = new Map<string, NonNullable<Event['cancellation']>>();
+  for (const h of s.history) if (h.cancellation) latest.set(h.cancellation.ref, h.cancellation);
+  return latest;
+};
+const cancellationText = {
+  requested: 'sent, no answer yet',
+  pending: 'pending (camt.029 PDCR)',
+  cancelled: 'cancelled (camt.029 CNCL)',
+};
 export function sampleItems(l: Lesson, e: Event | undefined, sample: string): Item[] | undefined {
   if (e?.task !== 'statement' || !l.samples) return undefined;
   return (l.samples.find((x) => x.id === sample) ?? l.samples[0]).items;
@@ -426,6 +438,21 @@ export function openItems(l: Lesson, b: State, s: State, e: Event | undefined, c
     if (op.status === 'settled' || op.status === 'refunded') {
       if (before?.status !== op.status) cleared.push({ text });
     } else open.push({ text, warn: op.status !== 'pending' });
+  }
+  const askedBefore = cancellations(b);
+  for (const c of cancellations(s).values()) {
+    const text = 'Cancellation request for ' + c.ref + ' · ' + cancellationText[c.status];
+    if (c.status === 'cancelled') {
+      if (askedBefore.get(c.ref)?.status !== 'cancelled') cleared.push({ text });
+    } else
+      open.push({
+        text,
+        warn: true,
+        note:
+          c.status === 'requested'
+            ? 'A request does not stop the payment. Only a confirmed cancellation, a rejection or a return allows a refund.'
+            : 'Beneficiary has been paid. The correspondent needs Beneficiary’s authority to debit the account, and any money comes back as a pacs.004 return.',
+      });
   }
   const matched = new Set(reported(s).map((x) => x.ref));
   for (const x of advices(s))
@@ -525,7 +552,13 @@ export function decisions(l: Lesson, s: State, failed = new Map<string, string[]
   const op = Object.values(s.ops).at(-1);
   if (!op || !l.stages.some((x) => x.knows)) return '';
   const st = op.status;
-  const contradicted = failed.has(op.ref);
+  const asked = cancellations(s).get(op.ref);
+  const definitive = st === 'rejected' || st === 'cancelled';
+  // Checks that stay open on their own once the payment itself is proven.
+  const separate = [
+    failed.has(op.ref) && 'the statement break',
+    asked && asked.status !== 'cancelled' && 'the cancellation request',
+  ].filter((x): x is string => !!x);
   const rows: [string, string, string][] = [
     [
       'Wait',
@@ -533,22 +566,46 @@ export function decisions(l: Lesson, s: State, failed = new Map<string, string[]
       st === 'pending' || st === 'unknown' ? 'Justified now' : 'Not needed',
     ],
     [
+      'Request cancellation',
+      'Customer’s instruction, sent as a camt.056 quoting the UETR. The request alone settles nothing',
+      asked
+        ? asked.status === 'requested'
+          ? 'Sent · no answer yet'
+          : 'Answered · ' + (asked.status === 'pending' ? 'pending (PDCR)' : 'cancelled (CNCL)')
+        : st === 'pending' || st === 'unknown'
+          ? 'Allowed'
+          : st === 'settled'
+            ? 'Only as a refund request, with Beneficiary’s consent'
+            : 'Not needed',
+    ],
+    [
       'Resend',
-      'A definitive rejection of the last attempt, and corrected details',
-      st === 'rejected' ? 'Allowed' : st === 'settled' || st === 'refunded' ? 'Not needed' : 'Blocked · no rejection on file',
+      'A rejection or confirmed cancellation of the last attempt, and corrected details',
+      definitive
+        ? 'Allowed'
+        : st === 'settled' || st === 'refunded'
+          ? 'Not needed'
+          : 'Blocked · no rejection or cancellation on file',
     ],
     [
       'Refund',
-      'A definitive rejection or return, and no debit on the statement',
-      st === 'rejected' ? 'Allowed' : st === 'refunded' ? 'Done' : st === 'settled' ? 'Not allowed · payment settled' : 'Blocked · no rejection on file',
+      'A rejection or confirmed cancellation with no debit on the statement, or the money returned',
+      definitive
+        ? 'Allowed'
+        : st === 'refunded'
+          ? 'Done'
+          : st === 'settled'
+            ? 'Not allowed · payment settled'
+            : 'Blocked · no rejection or cancellation on file',
     ],
     [
       'Close',
       'Debit notification or statement entry, with the credit confirmation; or a completed refund',
       st === 'settled' || st === 'refunded'
-        ? contradicted
-          ? 'Allowed · the statement break stays open on its own'
-          : 'Allowed'
+        ? 'Allowed' +
+          (separate.length
+            ? ' · ' + separate.join(' and ') + (separate.length > 1 ? ' stay open on their own' : ' stays open on its own')
+            : '')
         : 'Blocked · outcome not proven',
     ],
   ];

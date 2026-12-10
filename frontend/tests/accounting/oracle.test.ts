@@ -171,7 +171,7 @@ test('4 · international payment: £1,000 debited, $1,200 credited, £40 FX inco
   }
 });
 
-test('5 · the missing confirmation leaves the books unchanged and closes three ways', () => {
+test('5 · the missing confirmation leaves the books unchanged and closes five ways', () => {
   const silent = chapter('exceptions', 'late');
   const cut = after(silent, 'P-205-silent');
   holds(silent, cut, { maya: 100000n, usdRemittancePayable: 120000n, nostro: 300000n, vostro: 300000n, leoUSD: 0n });
@@ -180,6 +180,8 @@ test('5 · the missing confirmation leaves the books unchanged and closes three 
     ['late', { maya: 100000n, usdRemittancePayable: 0n, nostro: 180000n, leoUSD: 120000n }, 1],
     ['refund', { maya: 200000n, usdRemittancePayable: 0n, fxIncome: 0n, nostro: 300000n, leoUSD: 0n }, 1],
     ['retry', { maya: 100000n, nostro: 180000n, leoUSD: 120000n }, 2],
+    ['cancel', { maya: 200000n, usdRemittancePayable: 0n, fxIncome: 0n, nostro: 300000n, vostro: 300000n, leoUSD: 0n }, 1],
+    ['recall', { maya: 100000n, usdRemittancePayable: 0n, nostro: 180000n, vostro: 180000n, leoUSD: 120000n }, 1],
   ];
   for (const [variant, expected, attempt] of closing) {
     const l = chapter('exceptions', variant);
@@ -197,6 +199,71 @@ test('5 · the missing confirmation leaves the books unchanged and closes three 
   const s = replay(silent, cut);
   for (const e of [retry.stages[after(retry, 'P-205-retry') - 1], refund.stages[after(refund, 'P-205-refund') - 1]])
     assert.throws(() => apply(s, e, silent.pairs, silent.rail), /Unsafe/);
+});
+
+test('5 · a cancellation request allows nothing until the correspondent answers', () => {
+  const cancel = chapter('exceptions', 'cancel');
+  const recall = chapter('exceptions', 'recall');
+  const refund = chapter('exceptions', 'refund');
+  const retry = chapter('exceptions', 'retry');
+  // The request and both answers move nothing. Only the refund posts, as in the rejection case.
+  for (const [l, id] of [
+    [cancel, 'P-205-request'],
+    [cancel, 'P-205-cancel'],
+    [recall, 'P-205-request'],
+    [recall, 'P-205-pending'],
+  ] as const)
+    noPosting(l, id);
+  posts(cancel, 'P-205-refund', [
+    [UK, 'usdRemittancePayable', 'Dr', 120000n, 120000n, 0n],
+    [UK, 'fxIncome', 'Dr', 4000n, 4000n, 0n],
+    [UK, 'deposits', 'Cr', 100000n, 100000n, 200000n],
+  ]);
+  // Between the request and its answer, a refund and a resend are refused as at the cut-off.
+  const asked = replay(cancel, after(cancel, 'P-205-request'));
+  assert.equal(asked.ops['P-205'].status, 'unknown');
+  for (const e of [retry.stages[after(retry, 'P-205-retry') - 1], refund.stages[after(refund, 'P-205-refund') - 1]])
+    assert.throws(() => apply(asked, e, cancel.pairs, cancel.rail), /Unsafe/);
+  assert.equal(replay(cancel, after(cancel, 'P-205-cancel')).ops['P-205'].status, 'cancelled');
+
+  const step = (l: Lesson, id: string) => {
+    const i = after(l, id);
+    const [b, s, e] = [replay(l, i - 1), replay(l, i), l.stages[i - 1]];
+    const { open, cleared } = openItems(l, b, s, e, { counts: [], sample: 'clean', wrongCustomer: false });
+    return { open: open.map((x) => x.text), cleared: cleared.map((x) => x.text), trail: evidenceTrail(l, s, e), decide: decisions(l, s) };
+  };
+  // The Now cell of one action in the decision table.
+  const now = (l: Lesson, id: string, action: string) => {
+    const row = step(l, id).decide.split('</tr>').find((r) => r.replace(/<[^>]+>/g, '|').split('|').includes(action));
+    return row?.replace(/<[^>]+>/g, '|').split('|').filter((x) => x.trim()).at(-1);
+  };
+  assert.equal(now(cancel, 'P-205-silent', 'Request cancellation'), 'Allowed');
+  assert.equal(now(cancel, 'P-205-request', 'Request cancellation'), 'Sent · no answer yet');
+  assert.equal(now(cancel, 'P-205-request', 'Refund'), 'Blocked · no rejection or cancellation on file');
+  assert.equal(now(cancel, 'P-205-request', 'Close'), 'Blocked · outcome not proven');
+  assert.equal(now(cancel, 'P-205-cancel', 'Request cancellation'), 'Answered · cancelled (CNCL)');
+  assert.equal(now(cancel, 'P-205-cancel', 'Refund'), 'Allowed');
+  assert.equal(now(cancel, 'P-205-refund', 'Refund'), 'Done');
+  assert.equal(now(cancel, 'P-205-refund', 'Close'), 'Allowed');
+  assert.ok(step(cancel, 'P-205-request').open.includes('Cancellation request for P-205 · sent, no answer yet'));
+  assert.deepEqual(step(cancel, 'P-205-cancel').cleared, ['Cancellation request for P-205 · cancelled (camt.029 CNCL)']);
+
+  // Too late: the payment closes on its own evidence and the request stays open beside it.
+  assert.equal(now(recall, 'P-205-settle-1', 'Refund'), 'Not allowed · payment settled');
+  assert.equal(now(recall, 'P-205-settle-1', 'Close'), 'Allowed · the cancellation request stays open on its own');
+  assert.equal(now(recall, 'P-205-pending', 'Request cancellation'), 'Answered · pending (PDCR)');
+  assert.equal(now(recall, 'P-205-pending', 'Close'), 'Allowed · the cancellation request stays open on its own');
+  assert.ok(step(recall, 'P-205-pending').open.includes('Cancellation request for P-205 · pending (camt.029 PDCR)'));
+
+  // A payment that will never settle says so, instead of waiting for a credit or a statement entry.
+  const done = (l: Lesson) => step(l, l.stages.at(-1)!.id).trail;
+  assert.match(done(cancel), /Cancelled \(camt\.029 CNCL\)/);
+  assert.match(done(cancel), /None · payment cancelled/);
+  assert.match(done(refund), /None · attempt 1 rejected/);
+  assert.match(done(recall), /Pending \(camt\.029 PDCR\)/);
+  for (const l of [cancel, refund, recall]) assert.doesNotMatch(done(l), /Not yet/, l.stages.at(-1)!.id);
+  // The cancellation row appears only where a request is made.
+  assert.doesNotMatch(done(refund), /Cancellation request/);
 });
 
 test('5 · statement samples balance to the Nostro yet fail item matching', () => {

@@ -1,5 +1,5 @@
 import { change, cr, dr, event, journal, leg, marker, money, quote, reporting, state } from './model.ts';
-import type { Event, Item, Lesson, Mandate, Rail } from './model.ts';
+import type { Event, Item, Lesson, Mandate, Rail, Status } from './model.ts';
 
 // One GBP-to-USD payment through a correspondent. The beneficiary banks at the sending bank's
 // US correspondent, so one pacs.008 carries the payment and the settlement instruction.
@@ -57,7 +57,7 @@ const markers = [
 ];
 const open: Lesson['open'] = {
   usdRemittancePayable:
-    'Closes when the correspondent confirms the Vostro debit, or a definitive rejection allows a refund.',
+    'Closes when the correspondent confirms the Vostro debit, or a rejection or confirmed cancellation allows a refund.',
   bIncoming: 'Closes when the correspondent credits Beneficiary.',
 };
 const proofStages: [string, string][] = [
@@ -246,7 +246,7 @@ export function international(n: bigint): Lesson {
   };
 }
 // The investigation outcomes the reader can choose. 'late' is the default: the right call was to wait.
-export const recoveries = ['late', 'refund', 'retry'] as const;
+export const recoveries = ['late', 'refund', 'retry', 'cancel', 'recall'] as const;
 export function internationalRail(n: bigint): Rail {
   const { usd, margin } = terms(n);
   const income = margin > 0n ? [margin] : [];
@@ -269,25 +269,38 @@ export function internationalRail(n: bigint): Rail {
       ...income.map((m) => leg('fxIncome', 'Dr', m)),
       leg('deposits', 'Cr', n),
     ],
-    proofs: { settled: ['debit notification'], rejected: ['payment status report'] },
+    proofs: {
+      settled: ['debit notification'],
+      rejected: ['payment status report'],
+      cancelled: ['resolution of investigation'],
+    },
   };
 }
 export function missingConfirmation(n: bigint, choice: string): Lesson {
-  const variant = (recoveries as readonly string[]).includes(choice) ? choice : 'late';
+  const variant = ((recoveries as readonly string[]).includes(choice) ? choice : 'late') as (typeof recoveries)[number];
   const { usd, margin } = terms(n);
   const payment = item(ref, 'Sending bank', 'Beneficiary', usd);
-  const op = (status: 'pending' | 'unknown' | 'rejected' | 'settled' | 'refunded', attempt = 1) => ({
+  const op = (status: Status, attempt = 1) => ({
     ref,
     status,
     attempt,
   });
-  const settle = (attempt: number, late: boolean) =>
+  const releases: Record<'late' | 'retry' | 'recall', [title: string, text: string]> = {
+    late: [
+      'Late confirmation',
+      'The correspondent finishes its checks, debits the Vostro and credits Beneficiary. Both confirmations arrive after the cut-off. Waiting was right: a resend would have paid twice.',
+    ],
+    retry: ['Settle attempt 2', 'The correspondent debits the Vostro and credits Beneficiary. The payable clears once.'],
+    recall: [
+      'Paid before the request',
+      'Before it acts on the request, the correspondent finishes its checks, debits the Vostro and credits Beneficiary. Both confirmations arrive. A refund on the strength of the request alone would have left Customer refunded and Beneficiary paid.',
+    ],
+  };
+  const settle = (attempt: number, release: keyof typeof releases) =>
     event(
       ref + '-settle-' + attempt,
-      late ? 'Late confirmation' : 'Settle attempt 2',
-      late
-        ? 'The correspondent finishes its checks, debits the Vostro and credits Beneficiary. Both confirmations arrive after the cut-off. Waiting was right: a resend would have paid twice.'
-        : 'The correspondent debits the Vostro and credits Beneficiary. The payable clears once.',
+      releases[release][0],
+      releases[release][1],
       'camt.054 debit notification and gpi ACCC for ' + ref + ', attempt ' + attempt + '.',
       {
         operation: op('settled', attempt),
@@ -319,7 +332,11 @@ export function missingConfirmation(n: bigint, choice: string): Lesson {
         operation: op('rejected'),
         proof: { ref, attempt: 1, outcome: 'rejected', source: 'payment status report' },
         changed: 'A definitive rejection is on file. Nothing posts yet and the payable is still open.',
-        marks: [[ref, 'settlement', 'Rejected (pacs.002 RJCT)']],
+        marks: [
+          [ref, 'settlement', 'Rejected (pacs.002 RJCT)'],
+          [ref, 'credit', 'None · attempt 1 rejected'],
+          [ref, 'statement', 'No debit for attempt 1'],
+        ],
       }
     );
   const statement = event(
@@ -352,55 +369,96 @@ export function missingConfirmation(n: bigint, choice: string): Lesson {
       }
     ),
   ];
-  const stages =
-    variant === 'late'
-      ? [...common, settle(1, true), statement]
-      : variant === 'refund'
-        ? [
-            ...common,
-            reject('the beneficiary account is closed'),
-            event(
-              ref + '-refund',
-              'Refund customer',
-              'With the rejection on file the bank refunds Customer ' +
-                money(n) +
-                '. It reverses the dollar payable at its booked value and the ' +
-                money(margin) +
-                ' margin.',
-              'Refund linked to the pacs.002 rejection of attempt 1.',
-              {
-                operation: op('refunded'),
-                journals: [
-                  journal(
-                    'alder',
-                    dr('usdRemittancePayable', usd),
-                    dr('fxIncome', margin),
-                    cr('deposits', n)
-                  ),
-                ],
-                changes: [change('maya', n)],
-              }
-            ),
-          ]
-        : [
-            ...common,
-            reject('the beneficiary account number is invalid'),
-            event(
-              ref + '-retry',
-              'Resend as attempt 2',
-              'Customer supplies the correct account number. Operations resend ' +
-                ref +
-                ' as attempt 2 with a new UETR. The original payable funds it, so Customer is not debited again.',
-              'New pacs.008 for ' + ref + ' attempt 2, linked to the rejection of attempt 1.',
-              {
-                operation: op('pending', 2),
-                changed: 'A second pacs.008 went out under the same business reference. No balance moved.',
-                marks: [[ref, 'instruction', 'Attempt 2 sent with a new UETR']],
-              }
-            ),
-            settle(2, false),
-            statement,
-          ];
+  // Customer asks for the money back while the payment is silent. The request moves nothing.
+  const request = event(
+    ref + '-request',
+    'Request cancellation',
+    'Customer asks for the money back. Operations cannot refund while the correspondent may still pay, so it sends a cancellation request (camt.056) for ' +
+      ref +
+      ' along the payment’s route, quoting the UETR, with reason CUST. A request is not a cancellation: until the correspondent answers, it may still pay.',
+    'camt.056 for ' + ref + ', attempt 1, reason CUST (requested by customer).',
+    {
+      cancellation: { ref, status: 'requested' },
+      changed: 'A cancellation request is on file. No balance moved.',
+      marks: [[ref, 'recall', 'Requested (camt.056)']],
+      knows: [
+        'The camt.056 for ' + ref + ' went to the correspondent. It quotes the UETR and the reason CUST.',
+        'No answer has arrived. The gpi Tracker still shows ' + ref + ' in progress (ACSP).',
+        'Customer is still debited and the payable is still open.',
+      ],
+    }
+  );
+  const cancelled = event(
+    ref + '-cancel',
+    'Cancellation confirmed',
+    'The correspondent had not yet debited the Vostro. It cancels ' +
+      ref +
+      ' and answers with a camt.029, status CNCL. Nothing settled, so no debit will reach the statement.',
+    'camt.029 CNCL for ' + ref + ', attempt 1, answering the camt.056.',
+    {
+      operation: op('cancelled'),
+      proof: { ref, attempt: 1, outcome: 'cancelled', source: 'resolution of investigation' },
+      cancellation: { ref, status: 'cancelled' },
+      changed: 'A confirmed cancellation is on file. Nothing posts yet and the payable is still open.',
+      marks: [
+        [ref, 'recall', 'Cancelled (camt.029 CNCL)'],
+        [ref, 'settlement', 'None · cancelled before settlement'],
+        [ref, 'credit', 'None · payment cancelled'],
+        [ref, 'statement', 'No entry · nothing settled'],
+      ],
+    }
+  );
+  const pending = event(
+    ref + '-pending',
+    'Answer: pending',
+    'The correspondent answers the request with a camt.029, status PDCR. It had already credited Beneficiary, so it can return the money only with Beneficiary’s authority to debit the account. If Beneficiary agrees, the money comes back as a new payment, a pacs.004 return quoting the original UETR.',
+    'camt.029 PDCR for ' + ref + ', answering the camt.056.',
+    {
+      cancellation: { ref, status: 'pending' },
+      changed: 'The cancellation request is pending at the correspondent. No balance moved.',
+      marks: [[ref, 'recall', 'Pending (camt.029 PDCR)']],
+    }
+  );
+  const refund = (onFile: string, linked: string) =>
+    event(
+      ref + '-refund',
+      'Refund customer',
+      'With the ' +
+        onFile +
+        ' on file the bank refunds Customer ' +
+        money(n) +
+        '. It reverses the dollar payable at its booked value and the ' +
+        money(margin) +
+        ' margin.',
+      'Refund linked to the ' + linked + ' of attempt 1.',
+      {
+        operation: op('refunded'),
+        journals: [journal('alder', dr('usdRemittancePayable', usd), dr('fxIncome', margin), cr('deposits', n))],
+        changes: [change('maya', n)],
+      }
+    );
+  const resend = event(
+    ref + '-retry',
+    'Resend as attempt 2',
+    'Customer supplies the correct account number. Operations resend ' +
+      ref +
+      ' as attempt 2 with a new UETR. The original payable funds it, so Customer is not debited again.',
+    'New pacs.008 for ' + ref + ' attempt 2, linked to the rejection of attempt 1.',
+    {
+      operation: op('pending', 2),
+      changed: 'A second pacs.008 went out under the same business reference. No balance moved.',
+      marks: [[ref, 'instruction', 'Attempt 2 sent with a new UETR']],
+    }
+  );
+  const stages = (
+    {
+      late: [...common, settle(1, 'late'), statement],
+      refund: [...common, reject('the beneficiary account is closed'), refund('rejection', 'pacs.002 rejection')],
+      retry: [...common, reject('the beneficiary account number is invalid'), resend, settle(2, 'retry'), statement],
+      cancel: [...common, request, cancelled, refund('cancellation', 'camt.029 cancellation')],
+      recall: [...common, request, settle(1, 'recall'), pending, statement],
+    } satisfies Record<(typeof recoveries)[number], Event[]>
+  )[variant];
   return {
     id: 'exceptions',
     name: 'Missing confirmation',
@@ -413,14 +471,20 @@ export function missingConfirmation(n: bigint, choice: string): Lesson {
     intro:
       'Same payment, same books. This time nothing comes back from the correspondent by the cut-off. Work out what Operations knows, what the books show and what evidence each next step needs, without paying Beneficiary twice.',
     assumptions:
-      'The simulated books include the correspondent’s, which Operations cannot see. Status codes follow Swift gpi usage. The refund policy and account names are this lab’s design.',
+      'The simulated books include the correspondent’s, which Operations cannot see. Status codes follow Swift gpi usage. The refund policy and account names are this lab’s design. A pacs.004 return is described, not simulated.',
     opening: opening(false),
     pairs: [['nostro', 'vostro']],
     openingText,
     markers,
     open,
     rail: internationalRail(n),
-    proofs: { refs: [[ref, ref + ' · ' + money(usd, 'USD') + ' to Beneficiary']], stages: proofStages },
+    proofs: {
+      refs: [[ref, ref + ' · ' + money(usd, 'USD') + ' to Beneficiary']],
+      stages:
+        variant === 'cancel' || variant === 'recall'
+          ? [proofStages[0], ['recall', 'Cancellation request'], ...proofStages.slice(1)]
+          : proofStages,
+    },
     samples: [
       { id: 'clean', label: 'As received', items: [payment] },
       { id: 'reference', label: 'Debit under P-250', items: [{ ...payment, ref: 'P-250' }] },
@@ -437,15 +501,20 @@ export function missingConfirmation(n: bigint, choice: string): Lesson {
     question: 'At the cut-off ' + ref + ' has no confirmation. What allows Operations to refund Customer?',
     choices: [
       'The cut-off has passed',
+      'A cancellation request sent to the correspondent',
       'A pacs.002 rejection of attempt 1 from the correspondent',
       'The tracker still shows ACSP',
     ],
-    answer: 1,
-    why: 'Silence is not a rejection. Until the correspondent rejects or returns the payment it may still debit the Vostro, and a refund or resend could pay twice.',
+    answer: 2,
+    why: 'Silence is not a rejection, and a request is not a cancellation. Until the correspondent rejects the payment, confirms it has cancelled it or returns the money, it may still debit the Vostro, and a refund or resend could pay twice.',
     notes: [
       [
         'Messages are evidence, not the ledger',
         'A delivery acknowledgement proves the message arrived. A tracker status shows progress. Neither moves money. Only the correspondent’s posting to the Vostro does, and its debit notification or statement entry is the sending bank’s evidence of it.',
+      ],
+      [
+        'Asking for the money back',
+        'Customer can ask for the money back while the payment is silent. Operations sends a cancellation request (camt.056) along the payment’s route, quoting the UETR. The correspondent answers with a camt.029: cancelled (CNCL), pending (PDCR) or rejected (RJCR). If nothing settled, nothing reaches a statement and a refund is safe. If Beneficiary has been credited, the correspondent needs Beneficiary’s authority to debit the account, and the money comes back as a new payment, a pacs.004 return quoting the original UETR.',
       ],
       [
         'A reconciliation that balances and is still wrong',
@@ -456,6 +525,6 @@ export function missingConfirmation(n: bigint, choice: string): Lesson {
         'Bank terms decide whether a refund restores the original sterling amount or converts the returned dollars at a new rate. This lab restores the sterling amount and reverses the margin.',
       ],
     ],
-    sources: ['gpi', 'gpiCodes', 'camt054', 'dueFrom', 'correspondent', 'ifrs9', 'trial'],
+    sources: ['gpi', 'gpiCodes', 'camt054', 'cancellation', 'paymentReturn', 'dueFrom', 'correspondent', 'ifrs9', 'trial'],
   };
 }

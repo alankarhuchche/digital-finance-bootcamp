@@ -97,6 +97,16 @@ export const sources: Record<string, [string, string, string]> = {
     'ISO 20022 deep dive on camt.054 · optional debit and credit notification',
     'https://www.bny.com/content/dam/bnymellon/documents/pdf/iso-20022/learning-guide-module9.pdf',
   ],
+  cancellation: [
+    'BNY',
+    'ISO 20022 deep dive on camt.056 and camt.029 · cancellation requests and their answers',
+    'https://www.bny.com/assets/corporate/documents/pdf/iso-20022/learning-guide-module7.pdf',
+  ],
+  paymentReturn: [
+    'BNY',
+    'ISO 20022 deep dive on pacs.004 and pacs.002 · returns after settlement',
+    'https://www.bny.com/assets/corporate/documents/pdf/iso-20022/learning-guide-module6.pdf',
+  ],
   dueFrom: [
     'Federal Reserve',
     'Commercial Bank Examination Manual · 2320.3 and 2320.4, nostro reconciliation and reconciling items',
