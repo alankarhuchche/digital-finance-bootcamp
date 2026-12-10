@@ -69,7 +69,7 @@
   vertical-align: middle;
 }
 .la-source-link { display: inline-block; margin-bottom: 16px; font-size: 13px; }
-.la-label, .la-chapter-meta, .la-play-label small, .la-map-state {
+.la-label, .la-chapter-meta, .la-play-label small {
   font: 600 11px/1.4 'IBM Plex Mono', monospace;
   text-transform: uppercase;
   letter-spacing: 0.1em;
@@ -85,7 +85,7 @@
   position: sticky;
   top: 18px;
 }
-.la-directory h2,
+.la-directory h3,
 .la-side #la-menu {
   font:
     600 12px/1.6 'IBM Plex Mono',
@@ -94,9 +94,12 @@
   letter-spacing: 0.1em;
   text-transform: uppercase;
 }
-.la-directory h2 {
-  padding: 0 0 15px;
+.la-directory h3 {
+  padding: 0 0 8px;
   color: var(--muted);
+}
+.la-directory nav + h3 {
+  margin-top: 18px;
 }
 .la-directory nav {
   border-left: 1px solid var(--line);
@@ -171,25 +174,6 @@
   margin: 8px 0 20px;
   max-width: 77ch;
 }
-.la-simulator {
-  background: var(--paper);
-  border: 1px solid var(--grid);
-  border-radius: 9px;
-  overflow: hidden;
-}
-.la-sim-head,
-.la-play {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 13px 19px;
-}
-.la-sim-head {
-  justify-content: space-between;
-  flex-wrap: wrap;
-}
-.accounting-lab .la-sim-head h3,
-.accounting-lab .la-inspect > h3,
 .accounting-lab .la-reading > h3,
 .accounting-lab .la-references > h3 {
   font-size: 24px;
@@ -198,7 +182,6 @@
 }
 .accounting-lab .la-edit,
 .accounting-lab .la-round,
-.accounting-lab .la-reset,
 .accounting-lab .la-primary {
   display: inline-flex;
   align-items: center;
@@ -206,10 +189,19 @@
   gap: 8px;
   font-size: 13px;
   font-weight: 600;
-  border: 1px solid var(--line);
+  border: 1px solid color-mix(in srgb, var(--text-dim) 45%, var(--grid));
   border-radius: 6px;
   min-height: 36px;
   padding: 6px 10px;
+}
+.accounting-lab .la-edit,
+.accounting-lab .la-round {
+  background: rgba(255, 255, 255, 0.05);
+}
+.accounting-lab .la-edit:hover,
+.accounting-lab .la-round:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: var(--text-dim);
 }
 .la-edit .la-icon {
   width: 15px;
@@ -218,11 +210,6 @@
   color: var(--green);
   font-variant-numeric: tabular-nums;
 }
-.accounting-lab .la-edit:hover,
-.accounting-lab .la-round:hover:not(:disabled),
-.accounting-lab .la-reset:hover {
-  background: var(--soft);
-}
 .accounting-lab .la-primary {
   background: var(--green);
   border-color: var(--green);
@@ -230,11 +217,10 @@
   padding: 8px 15px;
 }
 .accounting-lab .la-primary:hover {
-  background: var(--teal);
+  background: color-mix(in srgb, var(--teal) 85%, white);
 }
 .la-primary .la-icon,
-.la-round .la-icon,
-.la-reset .la-icon {
+.la-round .la-icon {
   width: 16px;
   height: 16px;
 }
@@ -252,11 +238,6 @@
   align-items: baseline;
   justify-content: space-between;
   color: var(--text-dim);
-}
-.la-map-state {
-  font-size: 10px;
-  font-weight: 500;
-  letter-spacing: 0.07em;
 }
 .la-nodes {
   position: relative;
@@ -317,17 +298,15 @@
   from { opacity: 0.45; }
   to { opacity: 1; }
 }
-.accounting-lab .la-map-state {
-  text-align: end;
-  overflow-wrap: anywhere;
-}
-#app.accounting-topic .chat-fab {
+.accounting-lab #app.accounting-topic .chat-fab {
   position: static;
   animation: none;
   margin-top: 16px;
 }
+/* At this width the site's fixed menu button covers the top 46px, so a chapter jump stops below it. */
 @media (max-width: 768px) {
   #app.accounting-topic { padding-top: 64px; }
+  .la-reader { scroll-margin-top: 60px; }
 }
 .la-flow {
   display: flex;
@@ -355,70 +334,6 @@
 }
 .la-flow > span {
   margin-left: auto;
-}
-.la-play {
-  padding-block: 11px;
-}
-.la-play-label {
-  display: grid;
-  line-height: 1.2;
-  gap: 2px;
-}
-.la-play-label small {
-  font-size: 10px;
-  color: var(--text-dim);
-}
-.la-play-label strong {
-  font-size: 15px;
-}
-.la-reset {
-  margin-left: auto;
-}
-.accounting-lab .la-round,
-.accounting-lab .la-reset {
-  width: 36px;
-  padding: 0;
-}
-.la-track {
-  display: flex;
-  gap: 5px;
-  padding: 0 19px;
-}
-.la-track button {
-  padding: 5px 0;
-  flex: 1;
-  position: relative;
-}
-.la-track button:before {
-  content: '';
-  display: block;
-  height: 3px;
-  background: var(--ink2);
-  border-radius: 2px;
-}
-.la-track button.done:before {
-  background: var(--teal);
-}
-.la-track button[aria-current]:before {
-  background: var(--teal);
-}
-.la-narration {
-  padding: 7px 19px 13px;
-  font-size: 15px;
-  line-height: 1.5;
-}
-.la-public {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px 12px;
-  color: var(--text-dim);
-  background: var(--ink2);
-  padding: 9px 19px;
-  border-top: 1px solid var(--grid);
-  font-size: 13px;
-}
-.la-inspect {
-  margin-top: 25px;
 }
 .la-tabs {
   display: flex;
@@ -468,7 +383,6 @@
   font-weight: 600;
   padding: 4px 0;
 }
-.la-empty,
 .la-hint,
 .la-references p {
   color: var(--text-dim);
@@ -570,11 +484,6 @@
   flex-wrap: wrap;
   gap: 7px;
   font-size: 13px;
-}
-.la-editor,
-.la-recovery {
-  padding: 8px 19px 13px;
-  background: var(--ink2);
 }
 .la-editor label {
   display: flex;
@@ -722,6 +631,436 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+/* ── Workspace ─────────────────────────────────────────────────────────── */
+.la-assume {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  max-width: 82ch;
+  margin: -8px 0 18px;
+  font-size: 13px;
+  color: var(--text-dim);
+}
+.la-tag {
+  flex: none;
+  font: 600 10px/1.4 'IBM Plex Mono', monospace;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--amber);
+  border: 1px solid var(--amber);
+  border-radius: 20px;
+  padding: 2px 8px;
+}
+.la-work {
+  display: grid;
+  gap: 14px;
+}
+.la-card {
+  min-width: 0;
+  background: var(--paper);
+  border: 1px solid var(--grid);
+  border-radius: 9px;
+  padding: 14px 18px 16px;
+}
+.accounting-lab .la-card > h3 {
+  font-size: 19px;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+  margin-bottom: 10px;
+}
+.la-card > h4:first-of-type {
+  margin-top: 14px;
+}
+.la-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.la-pair.la-single {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* Controls */
+.la-controls {
+  padding: 0;
+  border-color: color-mix(in srgb, var(--teal) 45%, var(--grid));
+}
+.la-play {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 18px 10px;
+}
+.la-play-label {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+.la-play-label small {
+  color: var(--text-dim);
+  font-size: 10px;
+}
+.accounting-lab .la-play-label h3 {
+  font-size: 21px;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+.accounting-lab .la-edit,
+.accounting-lab .la-round,
+.accounting-lab .la-primary {
+  min-height: 40px;
+}
+.accounting-lab .la-round {
+  width: 40px;
+  padding: 0;
+}
+.la-track {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0 18px 12px;
+}
+.accounting-lab .la-track button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 3px 10px 3px 4px;
+  border: 1px solid var(--grid);
+  border-radius: 20px;
+  font-size: 12px;
+  color: var(--text-dim);
+}
+.la-track button span {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1px solid var(--grid);
+  font: 600 11px/1 'IBM Plex Mono', monospace;
+}
+.la-track button.done span {
+  border-color: var(--teal);
+  background: color-mix(in srgb, var(--teal) 25%, transparent);
+}
+.accounting-lab .la-track button.now {
+  border-color: var(--teal);
+  color: var(--lab-text);
+}
+.la-track button.now span {
+  border-color: var(--teal);
+  background: var(--teal);
+  color: var(--ink);
+}
+.accounting-lab .la-track button:hover {
+  background: var(--soft);
+}
+.la-mobile-steps {
+  display: none;
+}
+.la-narration {
+  padding: 0 18px 8px;
+  font-size: 15px;
+  line-height: 1.55;
+  max-width: 90ch;
+}
+.la-proof-line {
+  padding: 0 18px 12px;
+  font-size: 13px;
+  color: var(--text-dim);
+  max-width: 100ch;
+}
+.la-proof-line b {
+  margin-right: 6px;
+  font: 600 10px/1.4 'IBM Plex Mono', monospace;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--amber);
+}
+.la-knows {
+  margin: 0 18px 12px;
+  padding: 10px 14px;
+  border-left: 3px solid var(--amber);
+  background: var(--ink2);
+  font-size: 14px;
+}
+.accounting-lab .la-knows h4 {
+  margin: 0 0 4px;
+}
+.la-knows ul {
+  padding-left: 18px;
+}
+.la-public {
+  margin: 0 18px 12px;
+  padding: 8px 12px;
+  background: var(--ink2);
+  font-size: 13px;
+  color: var(--text-dim);
+}
+.la-settings {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 18px;
+  padding: 9px 18px;
+  border-top: 1px solid var(--grid);
+  background: var(--ink2);
+  border-radius: 0 0 9px 9px;
+}
+.la-editor {
+  padding: 8px 18px 12px;
+  background: var(--ink2);
+  border-top: 1px solid var(--grid);
+}
+.la-variant select {
+  max-width: 100%;
+}
+
+/* General ledger */
+.la-posted,
+.la-changed {
+  font-size: 14px;
+  margin-bottom: 10px;
+}
+.la-posted {
+  color: var(--text-dim);
+}
+.la-posted span,
+.la-posted b {
+  color: var(--teal);
+  font-weight: 700;
+}
+.la-changed {
+  padding: 8px 12px;
+  border-left: 3px solid var(--grid);
+  background: var(--ink2);
+}
+.accounting-lab .la-earlier {
+  margin: 14px 0 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-dim);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.la-postings th,
+.la-postings td {
+  white-space: normal;
+  vertical-align: top;
+}
+.la-postings thead th:nth-child(n + 3),
+.la-postings .la-c-amt,
+.la-postings .la-nil,
+.la-postings .la-c-open,
+.la-postings .la-c-result,
+.la-postings .la-c-gbp {
+  text-align: right;
+  white-space: nowrap;
+}
+.la-postings .la-c-entity {
+  color: var(--text-dim);
+  min-width: 9em;
+}
+.la-acct {
+  display: block;
+  font-weight: 500;
+}
+.la-allocation {
+  display: block;
+  color: var(--muted);
+  font-weight: 400;
+  font-size: 12px;
+}
+.la-kind {
+  display: block;
+  margin-top: 2px;
+}
+.la-postings .la-nil {
+  color: var(--text-dim);
+}
+.la-postings .la-c-result {
+  font-weight: 600;
+}
+/* Rows that posted at this step: a persistent marker and tint, and a short highlight only when moving forward. */
+.la-new > :first-child,
+.la-moved > :first-child {
+  box-shadow: inset 3px 0 0 var(--teal);
+  padding-left: 10px;
+}
+.la-new > *,
+.la-moved > * {
+  background: color-mix(in srgb, var(--teal) 9%, transparent);
+}
+.la-new .la-c-result,
+.la-moved .la-c-result {
+  color: var(--teal);
+}
+/* The highlight runs on cells in the table layout and on the whole card on phones. */
+@media (min-width: 741px) {
+  .la-flash > * {
+    animation: la-flash 900ms ease-out;
+  }
+}
+@keyframes la-flash {
+  from {
+    background: color-mix(in srgb, var(--teal) 32%, transparent);
+  }
+  to {
+    background: color-mix(in srgb, var(--teal) 9%, transparent);
+  }
+}
+.la-balance-note {
+  margin-top: 6px;
+}
+.la-ties {
+  list-style: none;
+  margin-top: 8px;
+  font-size: 13px;
+  color: var(--text-dim);
+}
+.la-ties b {
+  color: var(--lab-text);
+}
+
+/* Reader tasks */
+.la-task {
+  border-color: color-mix(in srgb, var(--amber) 55%, var(--grid));
+}
+.la-task-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+.accounting-lab .la-task-grid h4 {
+  margin-top: 0;
+}
+.la-stack th,
+.la-stack td,
+.la-trail-table th,
+.la-trail-table td {
+  white-space: normal;
+  vertical-align: top;
+}
+.la-checks {
+  display: grid;
+  gap: 6px;
+  margin-top: 10px;
+}
+.la-bad {
+  color: var(--coral);
+}
+.la-count-form {
+  display: grid;
+  gap: 6px;
+  margin-top: 10px;
+}
+.la-count-form label {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  align-items: baseline;
+  font-size: 14px;
+  font-weight: 600;
+}
+.la-count-form label small {
+  font-weight: 400;
+  color: var(--text-dim);
+}
+.la-count-row {
+  display: flex;
+  gap: 8px;
+}
+.la-count-form input {
+  width: 110px;
+}
+
+/* Still open and evidence */
+.la-items {
+  list-style: none;
+  display: grid;
+  gap: 6px;
+}
+.la-items li {
+  padding: 8px 10px;
+  border: 1px solid var(--grid);
+  border-left: 3px solid var(--amber);
+  border-radius: 6px;
+  font-size: 14px;
+}
+.la-items li small {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--text-dim);
+}
+.la-items li.warn {
+  border-left-color: var(--coral);
+}
+.la-items.cleared li {
+  border-left-color: var(--teal);
+}
+.la-items.cleared li > span:before {
+  content: '✓ ';
+  color: var(--teal);
+  font-weight: 700;
+}
+.la-owed {
+  font-size: 14px;
+  color: var(--text-dim);
+}
+.la-owed b {
+  color: var(--lab-text);
+}
+.la-trail-table td {
+  font-size: 12.5px;
+}
+.la-held {
+  color: var(--lab-text);
+}
+.la-fresh b {
+  color: var(--teal);
+}
+.la-missing,
+.la-muted {
+  color: var(--text-dim);
+}
+.la-try {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--grid);
+}
+.la-try > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.la-try .la-check-status:empty {
+  display: none;
+}
+
+/* More views, history, quiz, notes */
+.la-more {
+  margin-top: 18px;
+  border: 1px solid var(--grid);
+  border-radius: 9px;
+  padding: 4px 16px;
+}
+.la-reader > details:not(.la-more) {
+  margin-top: 10px;
+}
+.la-check-status + .la-check-status {
+  margin-top: 6px;
+}
+
+@media (max-width: 1100px) {
+  .la-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 @media (max-width: 950px) {
   .la-layout {
     grid-template-columns: 170px minmax(0, 1fr);
@@ -753,36 +1092,71 @@
   }
   .la-directory {
     display: none;
+    padding-top: 10px;
   }
   .la-directory.open {
     display: block;
   }
-  .la-directory h2 {
-    display: none;
-  }
-  .la-directory nav {
-    margin-top: 8px;
-    grid-template-columns: 1fr 1fr;
-  }
   .la-directory button {
-    padding: 7px 4px;
+    align-items: center;
+    padding: 7px 4px 7px 10px;
   }
   .la-intro {
     margin-bottom: 14px;
   }
   .la-reader {
-    scroll-margin: 8px;
+    scroll-margin: 60px 8px 8px;
   }
-  .la-map {
-    padding-inline: 10px;
+  .la-assume {
+    margin-top: -4px;
   }
-  .la-sim-head,
+  .la-task-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .la-card {
+    padding: 12px 12px 14px;
+  }
+  .la-controls {
+    padding: 0;
+  }
   .la-play {
-    padding-inline: 11px;
+    padding: 10px 12px 8px;
     gap: 7px;
   }
-  .accounting-lab .la-sim-head h3 {
-    font-size: 21px;
+  .accounting-lab .la-play-label h3 {
+    font-size: 17px;
+  }
+  .la-play-label small {
+    font-size: 9px;
+  }
+  .la-narration,
+  .la-proof-line,
+  .la-settings,
+  .la-editor {
+    padding-inline: 12px;
+  }
+  .la-knows,
+  .la-public {
+    margin-inline: 12px;
+  }
+  .accounting-lab .la-track {
+    display: none;
+  }
+  .la-mobile-steps {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    margin: 0 12px 8px;
+    border-block: 1px solid var(--line);
+    color: var(--muted);
+    font-size: 12px;
+  }
+  .la-mobile-steps select {
+    border: 0;
+    font-size: 13px;
+    text-align: right;
+    min-width: 0;
   }
   .la-drawing {
     height: 66px;
@@ -790,24 +1164,17 @@
   .la-route {
     top: 37px;
   }
-  .la-track {
-    padding-inline: 11px;
-  }
-  .la-flow {
-    gap: 2px 7px;
-  }
   .la-node strong {
     font-size: 13px;
   }
   .la-node > span {
-    font-size: 21px;
+    font-size: 19px;
   }
   .la-node small {
-    font-size: 10px;
+    font-size: 11px;
   }
-  .la-narration,
-  .la-public {
-    padding-inline: 11px;
+  .la-map {
+    padding-inline: 8px;
   }
   .la-tabs {
     gap: 0 10px;
@@ -815,19 +1182,128 @@
   .la-tabs button {
     font-size: 12px;
   }
-  .la-edit span {
-    display: none;
-  }
   .la-quiz {
     padding: 12px;
   }
-  .la-play-label small {
-    font-size: 9px;
+  .la-more {
+    padding-inline: 12px;
+  }
+  /* Each row becomes a card, so entity, account, amount and both balances fit without a sideways scroll. */
+  .la-cards table,
+  .la-cards tbody,
+  .la-cards th,
+  .la-cards td {
+    display: block;
+  }
+  .la-cards thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .la-cards tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px 12px;
+    padding: 10px 12px;
+    margin-bottom: 8px;
+    border: 1px solid var(--grid);
+    border-radius: 8px;
+  }
+  .accounting-lab .la-cards th,
+  .accounting-lab .la-cards td {
+    padding: 0;
+    border: 0;
+    white-space: normal;
+    text-align: left;
+    background: none;
+    box-shadow: none;
+  }
+  .la-cards [data-label]:before {
+    content: attr(data-label);
+    display: block;
+    font: 600 10px/1.5 'IBM Plex Mono', monospace;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+  }
+  .la-postings .la-c-entity {
+    grid-column: 1;
+    grid-row: 1;
+    min-width: 0;
+  }
+  .accounting-lab .la-postings .la-c-amt {
+    grid-column: 2;
+    grid-row: 1;
+    text-align: right;
+    font-weight: 600;
+  }
+  .la-postings .la-c-account {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+  .la-postings .la-c-account:before {
+    display: none;
+  }
+  .la-postings .la-c-open {
+    grid-column: 1;
+    grid-row: 3;
+  }
+  .accounting-lab .la-postings .la-c-result {
+    grid-column: 2;
+    grid-row: 3;
+    text-align: right;
+  }
+  .la-postings .la-c-gbp {
+    grid-column: 1 / -1;
+    grid-row: 4;
+  }
+  .accounting-lab .la-postings .la-nil {
+    display: none;
+  }
+  .la-cards tr.la-new,
+  .la-cards tr.la-moved {
+    border-left: 3px solid var(--teal);
+    background: color-mix(in srgb, var(--teal) 9%, transparent);
+  }
+  .la-cards tr.la-flash {
+    animation: la-flash 900ms ease-out;
+  }
+  .la-stack tr {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .la-trail-table tr {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .la-trail-table th {
+    grid-column: 1 / -1;
+  }
+  .la-source-link,
+  .la-references li a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+  .accounting-lab button,
+  .accounting-lab summary,
+  .accounting-lab select,
+  .accounting-lab input {
+    min-height: 44px;
+  }
+  .accounting-lab .la-round,
+  .accounting-lab .la-edit,
+  .accounting-lab .la-primary {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  .la-references li {
+    align-items: center;
   }
 }
 @media (max-width: 380px) {
-  .la-play-label strong {
-    font-size: 12px;
+  .accounting-lab .la-play-label h3 {
+    font-size: 15px;
   }
   .accounting-lab .la-primary {
     padding-inline: 9px;
@@ -846,65 +1322,6 @@
     scroll-behavior: auto !important;
   }
 }
-
-.la-allocation {
-  display: block;
-  color: var(--muted);
-  font-weight: 400;
-  font-size: 12px;
-}
-.la-mobile-steps {
-  display: none;
-}
-@media (max-width: 740px) {
-  .la-source-link,
-  .la-references li a {
-    display: inline-flex;
-    align-items: center;
-    min-height: 44px;
-  }
-  .accounting-lab button,
-  .accounting-lab summary,
-  .accounting-lab select,
-  .accounting-lab input {
-    min-height: 44px;
-  }
-  .accounting-lab .la-round,
-  .accounting-lab .la-reset,
-  .accounting-lab .la-edit,
-  .accounting-lab .la-primary {
-    min-height: 44px;
-    min-width: 44px;
-  }
-  .accounting-lab .la-track {
-    display: none;
-  }
-  .la-mobile-steps {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 6px;
-    margin: 0 11px 5px;
-    border-block: 1px solid var(--line);
-    color: var(--muted);
-    font-size: 12px;
-  }
-  .la-mobile-steps select {
-    border: 0;
-    font-size: 13px;
-    text-align: right;
-  }
-  .la-references li {
-    align-items: center;
-  }
-  .la-directory button {
-    align-items: center;
-  }
-  .la-node small {
-    font-size: 11px;
-  }
-}
-
 .la-compare {
   display: flex;
   align-items: center;
@@ -912,45 +1329,4 @@
   flex-wrap: wrap;
   gap: 6px;
   margin: 3px 0 8px;
-}
-
-.la-book-link {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 22px;
-  padding: 10px clamp(11px, 2vw, 20px);
-  border-bottom: 1px solid var(--line);
-  background: var(--ink2);
-}
-.la-book-link > div {
-  flex: 1 1 170px;
-}
-.la-book-link strong {
-  display: block;
-  font-size: 14px;
-  font-weight: 500;
-}
-.la-book-link strong b {
-  margin-left: 6px;
-  font-variant-numeric: tabular-nums;
-}
-.la-book-link p {
-  flex-basis: 100%;
-  margin: 0;
-  font-size: 12px;
-  color: var(--text-dim);
-}
-.la-cash-count {
-  border-top: 1px solid var(--line);
-  padding-block: 8px;
-}
-.la-cash-count h5 {
-  margin: 0;
-  font-size: 14px;
-}
-.la-count-form input {
-  width: 88px;
-}
-.la-count-form .la-edit {
-  min-height: 34px;
 }

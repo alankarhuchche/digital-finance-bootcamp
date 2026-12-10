@@ -27,7 +27,10 @@ export function lending(n: bigint): Lesson {
     min: 200n,
     max: 1000000n,
     intro:
-      'Sending bank approves a loan and credits Customer’s account. Then The customer pays someone at Receiving bank. Compare what Sending bank records when the loan is drawn with what it needs to settle the payment.',
+      'Customer’s bank lends her money by crediting her account. She then pays Beneficiary at another bank. Compare what the bank records when the loan is drawn with what it needs to settle the payment.',
+    roles: { alder: 'Customer’s bank', beacon: 'Beneficiary’s bank', central: 'Central bank' },
+    assumptions:
+      'One interest period with no fees, tax or impairment. Account names are this lab’s design.',
     opening: state(
       {
         loan: 0n,
@@ -47,17 +50,17 @@ export function lending(n: bigint): Lesson {
     ),
     pairs: reservePairs,
     openingText:
-      'Customer already has £50. Sending bank holds £12,000 of reserves. None of the new loan has been drawn.',
+      'Customer already has £50. Her bank holds £12,000 of reserves. None of the new loan has been drawn.',
     markers: [
       marker('borrower', 'Customer', 'person', 'maya'),
-      marker('lender', 'Sending bank', 'bank', 'loan'),
-      marker('recipient', 'Beneficiary at Receiving bank', 'book', 'leoB'),
+      marker('lender', 'Customer’s bank', 'bank', 'loan'),
+      marker('recipient', 'Beneficiary', 'person', 'leoB'),
     ],
     stages: [
       event(
         'L01-draw',
         'Draw the loan',
-        'Sending bank credits Customer with ' +
+        'The bank credits Customer with ' +
           money(n) +
           ' and records an equal claim for principal. Her deposit is new commercial bank money. Her deposit and her debt rise together. Her net wealth is unchanged at drawdown.',
         'Loan contract and drawdown agree to the new balance and borrower deposit.',
@@ -70,7 +73,7 @@ export function lending(n: bigint): Lesson {
       event(
         'L01-spend',
         'Pay Beneficiary',
-        'Customer spends the entire advance at Receiving bank. The loan remains on Sending bank’s books. Sending bank now needs reserves to settle the payment.',
+        'Customer spends the whole advance with Beneficiary, who banks elsewhere. The loan stays on her bank’s books, and her bank now needs reserves to settle the payment.',
         'Customer debit, funded reserve transfer and Beneficiary’s credit complete together in this simplified step.',
         {
           journals: [
@@ -88,7 +91,7 @@ export function lending(n: bigint): Lesson {
         'Receive earnings',
         'Later Beneficiary buys services from Customer for ' +
           money(n) +
-          '. He pays from his Receiving bank account. This separate sale gives Customer a deposit she can use for repayment.',
+          '. He pays from his own bank. This separate sale gives Customer a deposit she can use for repayment.',
         'Second payment, incoming reserve credit and customer allocation carry a separate reference.',
         {
           journals: [
@@ -113,7 +116,7 @@ export function lending(n: bigint): Lesson {
       event(
         'L01-principal',
         'Repay principal',
-        'The customer pays the principal from her deposit. Both the loan asset and deposit liability fall by ' +
+        'Customer repays the principal from her deposit. Both the loan asset and deposit liability fall by ' +
           money(n) +
           '. This extinguishes the deposit money used to repay principal.',
         'Principal receipt clears the outstanding loan balance.',
@@ -128,7 +131,7 @@ export function lending(n: bigint): Lesson {
         'Pay interest',
         'Customer uses part or all of her original £50 to pay ' +
           money(interest) +
-          ' of interest. The receivable clears. Sending bank already recognised the income at accrual.',
+          ' of interest. The receivable clears. The bank already recognised the income at accrual.',
         'Cash collection matches the interest receivable. No second interest income is booked.',
         {
           journals: [journal('alder', dr('deposits', interest), cr('interestDue', interest))],
@@ -137,8 +140,8 @@ export function lending(n: bigint): Lesson {
         }
       ),
     ],
-    question: 'When does Sending bank need reserves in this example?',
-    choices: ['At loan origination', 'When The customer pays Receiving bank', 'When interest accrues'],
+    question: 'When does Customer’s bank need reserves in this example?',
+    choices: ['At loan origination', 'When Customer pays Beneficiary’s bank', 'When interest accrues'],
     answer: 1,
     why: 'Creating an on-us deposit needs a loan posting. Paying an external bank requires a settlement asset or another agreed funding arrangement.',
     notes: [
@@ -172,7 +175,10 @@ export function treasury(n: bigint, variant = 'standard'): Lesson {
     min: 100n,
     max: 100000n,
     intro:
-      'Customer agrees a sterling-to-dollar rate with Sending bank. The customer quote fixes how many dollars she gets. Use the Treasury steps to find out how much it costs Sending bank to cover the trade and what margin is left.',
+      'Customer converts sterling into a dollar deposit at her bank. The customer quote fixes how many dollars she gets. The Treasury steps show what it costs the bank to cover the trade and how the margin is split between desks.',
+    roles: { alder: 'Customer’s bank' },
+    assumptions:
+      'Fixed illustrative rates. The desk transfer price is a management allocation, not a second trade.',
     opening: state(
       {
         gbpFunds: 150000n,
@@ -189,7 +195,7 @@ export function treasury(n: bigint, variant = 'standard'): Lesson {
     ),
     pairs: [],
     openingText:
-      'Sending bank has £1,500 of sterling funds, £500 of capital and a £1,000 deposit payable to the customer. Customer and bank dollar balances both start at zero.',
+      'The bank has £1,500 of sterling funds, £500 of capital and owes Customer £1,000. Dollar balances start at zero.',
     markers: [
       marker('gbp', 'Customer’s sterling', 'person', 'maya'),
       marker('desk', 'Treasury', 'market', 'usdFunds'),
@@ -211,7 +217,7 @@ export function treasury(n: bigint, variant = 'standard'): Lesson {
         'Book exchange',
         'Customer accepts. Her sterling claim falls and her dollar claim increases. At the market rate her new dollars cost ' +
           money(cost) +
-          '. Sending bank books ' +
+          '. The bank books ' +
           money(margin) +
           ' of spot trading P&L and is short dollars.',
         'Accepted trade and the two customer currency records agree. Technical conversion accounts clear inside the booking.',
@@ -264,7 +270,7 @@ export function treasury(n: bigint, variant = 'standard'): Lesson {
         }
       ),
     ],
-    question: 'Does the internal transfer price create more income for Sending bank?',
+    question: 'Does the internal transfer price create more income for the bank?',
     choices: ['Yes, another spread', 'Only if the desk hedges', 'No, it allocates the margin'],
     answer: 2,
     why: 'The two desks belong to one bank. External execution, valuation, costs and the applicable accounting policy determine reported P&L.',

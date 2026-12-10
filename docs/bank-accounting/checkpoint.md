@@ -1,53 +1,54 @@
 # Bank accounting lab · release checkpoint
 
-Verified 9 December 2026 against the accounting follow-up to bootcamp main at f84bf03. The implemented topic is `/topic/bank-accounting`. The homepage and topic search both lead to it. A chapter can open directly, for example `/topic/bank-accounting?chapter=exceptions`. All ten chapters run locally in the browser. The lab uses the shared topic layout. Advancing a step highlights the route and account records. The Faster Payments example uses a two-participant window to illustrate clearing receivables and payables, gross customer postings and net reserve settlement. The USD payment shows the remittance payable before Nostro settlement. The scope of this checkpoint is maintainer review. Independent Finance and assistive-technology review remain open.
+Verified 10 December 2026 on `feat/bank-accounting-redesign`, branched from bootcamp main at 025c0e3. The topic is `/topic/bank-accounting`. It has nine chapters: five core transactions, then four further topics. A chapter opens directly with `?chapter=exceptions` or `#chapter-exceptions`. The old ids `fundamentals` and `correspondent` open chapters 1 and 4, and the address is corrected to the new id. The design decisions and expected outcomes are in [design.md](design.md). The scope of this checkpoint is maintainer review. Independent Finance review and assistive-technology testing remain open.
 
 ## What to review
 
-1. Open the first deposit. At **Accept cash**, inspect the journal, then select Customer deposits in the T-account. Open Reconciliation, enter 980 as the physical count, and try the wrong-customer sample. Change the amount to £732.17. Maya finishes with £267.83 in hand and £732.17 on deposit. The bank earns £0.
-2. In **Between banks**, compare the books after clearing and after settlement. The £100 payable disappears only when reserves move. The central bank records both reserve balances as liabilities.
-3. In **Treasury & FX**, switch from the standard to the preferential customer quote. On £1,000 the first makes £40 and the second loses £40. Both trades clear the dollar exposure when covered.
-4. In **Failures & reconciliation**, replay the timeout under each investigated outcome. Then switch the statement sample to **Swapped amounts**. Two incorrect entries can still give the expected £100 close.
-5. In **Digital money**, compare the final bank-issued token holding with the external coin after issuance. Change the selected book to see which entity owes redemption.
+1. **Cash deposit and withdrawal.** At **Accept cash** the journal shows Dr teller cash £1,000 (£0 → £1,000) and Cr customer deposits £1,000 (£0 → £1,000). At **Reconcile deposit**, enter 980 as the drawer count. A £20 shortage opens while Customer’s account stays at £1,000. Choose **Example error · credited to Beneficiary** and the receipt check fails although the count agrees. Change the amount to £732.17. The withdrawal is £146.43 and the account closes at £585.74.
+2. **UK Faster Payments.** At **Settle in RTGS** eight postings close both clearing pairs and move £50 of reserves: £500 → £450 at Customer’s bank and £200 → £250 at Beneficiary’s bank.
+3. **International payment.** The FX income of £40 is booked with the customer debit. The correspondent debits the Vostro, credits Beneficiary, and Treasury restores the Nostro. Nostro and Vostro agree at every step. At **Reconcile the statement**, switch the sample to **Both entries missing**. The balance still agrees at $3,000 while item matching fails.
+4. **Missing confirmation.** At **No reply by cut-off**, try a resend and a refund. Both are refused and nothing is sent. Then switch **What comes back after the cut-off** between a late confirmation, a rejection then a refund, and a rejection then a corrected resend. After the late confirmation, the **Overstated debit and an unrelated credit** sample balances to the Nostro, fails item matching and blocks closing the case.
+5. **Further topics.** Gross settlement, lending, treasury and FX, and digital money keep their journals under the new role names. The failure exercise that used the gross payment now uses the international payment.
 
 ## Verification results
 
 | Check | Result |
 | --- | --- |
-| Production frontend build | TypeScript and Vite passed. The accounting code loads on the topic route. |
-| Frontend regression suite | 87 passed, zero failed, zero skipped. Includes 23 accounting tests. |
-| Independent expected values | Hand-specified outcomes in [design.md](design.md) and numeric assertions in the accounting tests. Replay, journal constructors and diagrams do not calculate the expected test numbers. |
-| Fault injection | Wrong beneficiary, wrong amount or class, unbalanced journal, wrong legal entity, duplicate or missing event, false settlement proof, unsafe refund, second debit or finalisation, duplicate mirror and mismatched statement entries rejected. |
-| Browser exercise | Chromium 142.0.7444.175. All 180 combinations of default story step and inspection tab rendered. The movement diagram was visible alongside each view. All three recovery outcomes and both FX quotes were exercised. |
-| Responsive interaction | Desktop 1365px, tablet 768px and phones at 390px, 375px and 320px. Scope included chapter selection, timeline, comparison controls, T-accounts, keyboard quiz, input errors, reset and page overflow. |
-| Accessibility and offline use | axe-core 4.11.0 reported zero automated WCAG A/AA findings in three representative opening scenes and the handover reconciliation view. Reduced-motion CSS, keyboard focus, labelled controls, semantic tables, and the self-contained HTML opened from disk were checked. |
-| Integration and visuals | Homepage entry and return, topic metadata, section index and optional progress action remain available. Desktop and mobile layouts were inspected. Browser checks reported zero uncaught errors. |
+| Production frontend build | `npm run build` passed: section index, TypeScript and Vite. The accounting code loads only on the topic route. |
+| Frontend regression suite | `npm test`: 100 passed, zero failed. 36 of these are accounting tests. |
+| Independent expected values | The expected outcomes in [design.md](design.md) are typed by hand into `tests/accounting/oracle.test.ts`. Every posting row of every chapter, variant and step is also checked against the engine’s balances in `journal-rows.test.ts`. |
+| Fault injection | Wrong customer, beneficiary, amount, currency or legal entity. Unbalanced, duplicated, missing or reordered events. False, stale or missing settlement proof. A resend or refund before a rejection. A second debit or finalisation. Statement samples whose totals agree while the items do not. All are rejected or reported. |
+| Scripted browser checks | `tests/accounting/browser-check.mjs` in HeadlessChrome 148.0.7778.96. Against the dev server: 13 passed. Against the single-file export: 10 passed and 3 skipped, because the export keeps one address and has no site menu. The two page fixes made during this review were each reverted once to confirm their checks fail without them. |
+| Manual browser checks | Desktop at 1440 px and phones at 390 px and 375 px. Every core chapter was stepped through, along with the count and statement samples, the decision table, the resend and refund buttons, keyboard focus order, and the settled state with animation removed. |
+| Not checked | Safari, Firefox, screen readers and an automated axe-core scan. axe-core is not installed in this repository. |
 
-The accounting scenarios were reviewed against the [source register](research.md). These checks are author verification. Human Finance review, assistive-technology user testing, and Safari or Firefox testing remain open.
+The accounting scenarios were reviewed against the [claim register](research.md). These checks are author verification.
 
 ## Decisions and corrections from review
 
-* The first deposit ends in Teller 01’s drawer. A distinct internal handover in chapter 2 moves £200 into the vault, leaving cash of £800 and £200 respectively. The physical count is a separate learner input. A wrong-customer extract can fail even when the count agrees. See the [platform research and worked control examples](cash-deposit-platform.md).
-* A receipt now validates the beneficiary and face value separately from the agreement between deposits and their control account. A balanced credit to the wrong customer fails.
-* The timeout separates the simulated books from what an operator can know. A retry needs proof tied to the original attempt and a new attempt number. Editing a chapter rewinds the simulation.
-* An evidence-only step can expose the most recent posting. Readers can compare balances with either the previous step or the chapter opening.
-* The mobile timeline uses a labelled selector. The cash language accommodates both notes and coins when someone enters an amount in pence.
-* The models use fixed, approved two-decimal GBP/USD examples with GBP reporting. The bank data is fictional. Fees, tax, full IFRS 9 impairment and yield measurement, changing valuation dates, production multilateral settlement, and bank-specific release rules sit outside these exercises.
+* Role names follow the chapter: Customer’s bank, Beneficiary’s bank, Sending bank (UK), US correspondent and Bank of England. Record keys such as `maya` and book keys such as `alder` are internal identifiers kept from the first version. Readers never see them.
+* The vault handover and the redeposit are no longer steps. The handover journal is described in the chapter notes.
+* A drawer count is a learner input held at the step where it was taken. A difference stays open at later steps and the GL is not adjusted.
+* A statement sample changes no balances. It shows what the statement step would look like if the correspondent’s camt.053 had differed. The task card, Still open, the evidence table and the decision table read one shared check. An entry that fails it is never listed as matched.
+* Closing the missing-confirmation case is blocked while the payment’s statement entry fails item matching, even with a debit notification and a credit confirmation on file. This is the lab’s control design, not a scheme rule.
+* In the evidence table, an FX trade’s beneficiary-credit stage reads **Does not apply** rather than **Not yet**.
+* On phones, a chapter jump stops 60 px below the top so the site’s fixed menu button does not cover the heading.
+* The models use fixed rates of $1.20 per £1 to the customer and $1.25 spot, with GBP reporting. The bank data is fictional. Fees, tax, IFRS 9 impairment, changing valuation dates, production multilateral settlement and bank-specific release rules sit outside these exercises.
 
 ## Resume development
 
 | Repository location | Responsibility |
 | --- | --- |
 | `frontend/src/accounting/model.ts`, `contracts.ts`, `engine.ts`, `cash-controls.ts` | Chart, currencies, evidence and transition contracts, exact postings, replay, matching and reports |
-| `frontend/src/accounting/foundations.ts`, `payments.ts`, `markets.ts`, `ledgers.ts` | Opening books, transaction instructions, journals, narrative, comprehension questions and evidence |
-| `frontend/src/accounting/course.ts`, `outline.ts`, `sources.ts` | Scenario registration, searchable chapter headings and primary references |
-| `frontend/src/accounting/lab.ts`, `views.ts`, `art.ts`, `lab.css` | Reader controls, five synchronised views and responsive diagrams |
-| `frontend/tests/accounting/` | Cash oracle, worked outcomes, deliberate errors and browser exercise |
-| `frontend/scripts/build-accounting-preview.mjs` | Make a single HTML file for review without a server |
-| `docs/bank-accounting/` | Research, design decisions, expected outcomes and this checkpoint |
+| `frontend/src/accounting/foundations.ts`, `payments.ts`, `faster-payments.ts`, `international.ts`, `markets.ts`, `ledgers.ts` | Opening books, instructions, journals, narration, questions and evidence for each chapter |
+| `frontend/src/accounting/course.ts`, `outline.ts`, `sources.ts` | Chapter order, variants, old-link aliases, searchable headings and primary references |
+| `frontend/src/accounting/lab.ts`, `views.ts`, `art.ts`, `lab.css` | Workspace controls, journal and evidence views, diagrams and responsive layout |
+| `frontend/tests/accounting/` | Hand-typed oracle, journal cross-check, worked outcomes, deliberate errors and the browser script |
+| `frontend/scripts/build-accounting-preview.mjs` | Single HTML file for review without a server |
+| `docs/bank-accounting/` | Claim register, design brief with expected outcomes, cash platform notes and this checkpoint |
 
-From `frontend/`, run `npm ci`, `npm test` and `npm run build`. For local use run `npm run dev` and open `/topic/bank-accounting`. To export the page, run `node scripts/build-accounting-preview.mjs /your/output/bank-accounting-lab.html`. The output directory must already exist.
+From `frontend/`, run `npm ci`, `npm test` and `npm run build`. For local use run `npm run dev` and open `/topic/bank-accounting`.
 
-For the optional browser checks, install Python Playwright and its Chromium browser, then run `python tests/accounting/browser_qa.py`. Pass `--chromium` for a local Chrome executable, `--offline` for the generated HTML, `--axe` for a local axe-core script or `--screens` for screenshots.
+For the browser checks, start the dev server and run `node tests/accounting/browser-check.mjs --url http://localhost:5173`. The script needs Node 22 or later and a local Chromium or Chrome. It finds one in a Playwright cache or a standard Chrome install, or takes `--chromium` or the `CHROMIUM` variable. Add `--screens <dir>` to save screenshots. Requests to `/api/` fail in a local run because the dev server forwards them to the site backend, which is not started. The script lists those failures and does not count them. Any other failed load counts. To check the export, run `node scripts/build-accounting-preview.mjs /your/output/bank-accounting-lab.html` (the directory must exist), then pass `--page file:///your/output/bank-accounting-lab.html`.
 
-For a new transaction, first specify the external evidence, expected beneficiary, opening and closing positions, and what should happen on failure. Add the scenario to the course with its expected reference sequence, then exercise the same reducer and five views. Keep bank-specific accounting policies explicitly identified and approved by their owners.
+For a new transaction, first write down the external evidence, the expected beneficiary, the opening and closing positions, and what should happen on failure. Add those figures to the oracle test before the scenario exists. Then add the scenario to the course with its expected reference sequence. Keep bank-specific accounting policies identified as design and approved by their owners.

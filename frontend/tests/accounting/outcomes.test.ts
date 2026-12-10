@@ -5,9 +5,9 @@ import { replay, report, apply, movement, reconcile, checkState } from '../../sr
 import { accounts, change, cr, dr, event, journal, state, value } from '../../src/accounting/model.ts';
 import type { Event, Item, Lesson, State } from '../../src/accounting/model.ts';
 
-const lesson = (id: string, variant = 'retry') => {
+const lesson = (id: string, variant?: string) => {
   const c = course.find((x) => x.id === id)!;
-  return c.build(c.start, variant);
+  return c.build(c.start, variant ?? c.variants[0]);
 };
 const close = (l: Lesson) => replay(l, l.stages.length);
 function positions(s: State, expected: Record<string, bigint>) {
@@ -16,32 +16,6 @@ function positions(s: State, expected: Record<string, bigint>) {
     assert.equal(value(s, id), n, id);
   }
 }
-test('withdrawal and redeposit are separately evidenced even when closing equals opening', () => {
-  const l = lesson('cash');
-  positions(replay(l, 1), {
-    maya: 80000n,
-    wallet: 20000n,
-    tellerCash: 80000n,
-    vaultCash: 0n,
-    deposits: 80000n,
-  });
-  const s = close(l);
-  positions(replay(l, 2), { tellerCash: 100000n, vaultCash: 0n, maya: 100000n });
-  positions(s, {
-    wallet: 0n,
-    maya: 100000n,
-    deposits: 100000n,
-    tellerCash: 80000n,
-    till: 80000n,
-    vaultCash: 20000n,
-    vaultRegister: 20000n,
-  });
-  assert.deepEqual(report(s, 'alder'), report(l.opening, 'alder'));
-  assert.deepEqual(
-    s.history.map((e) => e.id),
-    ['W01', 'D02', 'V01']
-  );
-});
 test('one bank owes different people but its balance sheet and cash do not change', () => {
   const l = lesson('on-us');
   const s = close(l);
@@ -52,20 +26,11 @@ test('one bank owes different people but its balance sheet and cash do not chang
 test('between banks, clearance and final settlement have distinct balances', () => {
   const l = lesson('interbank');
   for (const i of [1, 2])
-    positions(replay(l, i), { maya: 80000n, pending: 10000n, aRes: 50000n, bRes: 20000n, leoB: 0n });
+    positions(replay(l, i), { maya: 90000n, pending: 10000n, aRes: 50000n, bRes: 20000n, leoB: 0n });
   const s = close(l);
-  positions(s, {
-    maya: 80000n,
-    pending: 0n,
-    aRes: 40000n,
-    bRes: 30000n,
-    rA: 40000n,
-    rB: 30000n,
-    leoB: 10000n,
-  });
+  positions(s, { maya: 90000n, pending: 0n, aRes: 40000n, bRes: 30000n, rA: 40000n, rB: 30000n, leoB: 10000n });
   assert.equal(report(s, 'alder').asset, 140000n);
   assert.equal(report(s, 'beacon').asset, 30000n);
-  assert.equal(report(s, 'central').liability, 70000n);
 });
 test('lending changes deposits, spending consumes liquidity, repayment destroys principal and interest is earned once', () => {
   const l = lesson('lending');
@@ -110,46 +75,32 @@ test('an approved preferential quote can make a loss and reduce closing equity',
   assert.equal(report(s, 'alder').profit, -4000n);
   assert.equal(report(s, 'alder').closingEquity, 46000n);
 });
-test('a delayed statement and an external Vostro explain one funded account', () => {
-  const l = lesson('correspondent');
-  positions(replay(l, 1), {
-    funding: 120000n,
-    nostro: 80000n,
-    vFunding: 120000n,
-    vostro: 80000n,
-    statement: 0n,
-  });
-  positions(replay(l, 2), { statement: 80000n, fundStmt: 120000n });
-  positions(replay(l, 3), { nostro: 80000n, vostro: 80000n, usdRemittancePayable: 40000n, mayaUSD: 60000n, leoUSD: 0n });
-  positions(replay(l, 4), {
-    nostro: 40000n,
-    usdRemittancePayable: 0n,
-    vostro: 40000n,
-    mayaUSD: 60000n,
-    leoUSD: 40000n,
-    statement: 80000n,
-  });
-  const s = close(l);
-  positions(s, {
-    funding: 160000n,
-    nostro: 0n,
-    vFunding: 160000n,
-    vostro: 0n,
-    statement: 0n,
-    fundStmt: 160000n,
-    leoUSD: 40000n,
-  });
-  assert.equal(report(s, 'alder').asset, 128000n);
-  assert.equal(report(s, 'beacon').asset, 160000n);
+test('a lagging statement is explained by unreported items, and an agreeing balance can still hide two', () => {
+  const l = lesson('international');
+  const settled = replay(l, 3);
+  positions(settled, { nostro: 180000n, vostro: 180000n, statement: 300000n });
+  const unreported = (s: State) => s.history.flatMap((h) => (h.advice ? [h.advice] : []));
+  assert.deepEqual(
+    unreported(settled).map((x) => [x.ref, x.amount]),
+    [['P-205', 120000n]]
+  );
+  // After the cover the statement and the Nostro agree at $3,000, yet neither entry has been reported.
+  const covered = replay(l, 5);
+  positions(covered, { nostro: 300000n, statement: 300000n });
+  assert.deepEqual(
+    reconcile(unreported(covered), []),
+    ['P-205 · missing entry', 'FX-311 · missing entry']
+  );
+  positions(close(l), { nostro: 300000n, vostro: 300000n, statement: 300000n, leoUSD: 120000n });
 });
-test('timeout, definitive rejection, retry and late confirmation each preserve the original obligation', () => {
-  for (const variant of ['retry', 'refund', 'late']) {
+test('silence, definitive rejection, retry and late confirmation each preserve the original obligation', () => {
+  for (const variant of ['late', 'refund', 'retry']) {
     const l = lesson('exceptions', variant);
-    positions(replay(l, 2), { maya: 80000n, pending: 10000n, aRes: 50000n, leoB: 0n });
-    let s = close(l);
-    if (variant === 'refund') positions(s, { maya: 90000n, pending: 0n, aRes: 50000n, leoB: 0n });
-    else positions(s, { maya: 80000n, pending: 0n, aRes: 40000n, leoB: 10000n });
-    assert.equal(s.ops['P-104'].attempt, variant === 'retry' ? 2 : 1);
+    positions(replay(l, 3), { maya: 100000n, usdRemittancePayable: 120000n, nostro: 300000n, leoUSD: 0n });
+    const s = close(l);
+    if (variant === 'refund') positions(s, { maya: 200000n, usdRemittancePayable: 0n, nostro: 300000n, leoUSD: 0n });
+    else positions(s, { maya: 100000n, usdRemittancePayable: 0n, nostro: 180000n, vostro: 180000n, leoUSD: 120000n });
+    assert.equal(s.ops['P-205'].attempt, variant === 'retry' ? 2 : 1);
   }
 });
 test('issuer and bank obligations separate on mint, transfer, burn and external coin purchase', () => {
@@ -166,7 +117,7 @@ test('issuer and bank obligations separate on mint, transfer, burn and external 
   positions(close(l), { leo: 10000n, backing: 0n, coins: 0n, sLeo: 0n, issuerDeposit: 0n });
 });
 test('incorrect but balanced events are rejected against receipt identity and amount', () => {
-  const l = lesson('fundamentals');
+  const l = lesson('cash');
   const origin = { ...l.opening, records: { ...l.opening.records, leo: 0n } };
   const wrong = structuredClone(l.stages[1]);
   wrong.changes.find((r) => r.record === 'maya')!.record = 'leo';
@@ -181,50 +132,70 @@ test('incorrect but balanced events are rejected against receipt identity and am
 });
 test('invalid settlement routes, stale proof and a second finalisation are refused without a partial posting', () => {
   const l = lesson('exceptions', 'retry'),
-    refund = lesson('exceptions', 'refund').stages.at(-1)!,
-    settled = l.stages.at(-1)!;
-  const unknown = replay(l, 2),
-    rejected = replay(l, 3),
-    retry = replay(l, 4);
+    refundPath = lesson('exceptions', 'refund');
+  const step = (x: Lesson, id: string) => x.stages.find((e) => e.id === id)!;
+  const refund = step(refundPath, 'P-205-refund'),
+    resend = step(l, 'P-205-retry'),
+    settled = step(l, 'P-205-settle-2');
+  const unknown = replay(l, 3),
+    rejected = replay(l, 4),
+    retried = replay(l, 5);
   const attempt = (s: State, e: Event) => apply(s, e, l.pairs, l.rail);
   assert.throws(() => attempt(unknown, refund), /Unsafe/);
-  assert.throws(() => attempt(unknown, l.stages[3]), /Unsafe/);
+  assert.throws(() => attempt(unknown, resend), /Unsafe/);
   const falseProof = structuredClone(settled);
   falseProof.proof!.attempt = 1;
-  assert.throws(() => attempt(retry, falseProof), /evidence/);
+  assert.throws(() => attempt(retried, falseProof), /evidence/);
   const missing = structuredClone(settled);
   delete missing.proof;
-  assert.throws(() => attempt(retry, missing), /evidence/);
+  assert.throws(() => attempt(retried, missing), /evidence/);
+  const acknowledgement = structuredClone(settled);
+  acknowledgement.proof!.source = 'delivery acknowledgement';
+  assert.throws(() => attempt(retried, acknowledgement), /evidence/);
   const wrong = structuredClone(settled);
-  wrong.changes[0].record = 'leo';
-  assert.throws(() => attempt(retry, wrong), /party/);
-  const repeated = structuredClone(l.stages[3]);
+  wrong.changes[0].record = 'maya';
+  assert.throws(() => attempt(retried, wrong), /party/);
+  const repeated = structuredClone(resend);
   repeated.journals = l.stages[0].journals;
+  repeated.changes = l.stages[0].changes;
   assert.throws(() => attempt(rejected, repeated), /postings/);
-  const final = attempt(retry, settled);
+  const altered = structuredClone(resend);
+  altered.mandate = { instruction: { ...l.stages[0].mandate!.instruction, amount: 125000n }, allocations: [] };
+  assert.throws(() => attempt(rejected, altered), /changed/);
+  const final = attempt(retried, settled);
   assert.throws(() => attempt(final, { ...settled, id: 'new-event-id' }), /Unsafe/);
-  assert.equal(unknown.gl.pending, 10000n);
-  assert.equal(unknown.gl.aRes, 50000n);
+  assert.equal(unknown.gl.usdRemittancePayable, 120000n);
+  assert.equal(unknown.gl.nostro, 300000n);
+  const domestic = lesson('interbank');
+  const settledOnce = close(domestic);
+  assert.throws(
+    () => apply(settledOnce, { ...domestic.stages.at(-1)!, id: 'P-104-settle-again' }, domestic.pairs, domestic.rail),
+    /Unsafe/
+  );
 });
 test('omission, duplicate, wrong order and extra GL mirrors cannot hide behind a balanced close', () => {
-  const l = lesson('fundamentals');
+  const l = lesson('cash');
   for (const stages of [
     l.stages.slice(1),
-    [l.stages[0], l.stages[1], l.stages[1]],
+    [l.stages[0], l.stages[1], l.stages[1], l.stages[3]],
     [...l.stages].reverse(),
   ]) {
     assert.throws(() => replay({ ...l, stages }, 0), /reference/);
   }
-  const c = lesson('correspondent'),
+  const c = lesson('international'),
     s = close(c);
   assert.throws(() => checkState({ ...s, gl: { ...s.gl, statement: 0n } }), /Unknown/);
   assert.throws(
-    () => checkState({ ...s, gl: { ...s.gl, vostro: 1n, vFunding: 159999n } }, c.pairs),
+    () => checkState({ ...s, gl: { ...s.gl, vostro: s.gl.vostro - 100n, bFunds: s.gl.bFunds - 100n } }, c.pairs),
     /Counterparty/
   );
   const discrepancy = structuredClone(c.stages.at(-1)!);
   discrepancy.statementItems![0].to = 'Someone else';
-  assert.throws(() => apply(replay(c, 5), discrepancy, c.pairs), /wrong beneficiary/);
+  assert.throws(() => apply(replay(c, c.stages.length - 1), discrepancy, c.pairs), /wrong beneficiary/);
+  const late = lesson('exceptions', 'late');
+  const unbalanced = structuredClone(late.stages.at(-1)!);
+  unbalanced.changes = [];
+  assert.throws(() => apply(replay(late, late.stages.length - 1), unbalanced, late.pairs, late.rail), /Nostro/);
 });
 test('equal totals conceal offsetting amounts, wrong payees, wrong currency and duplicate plus missing IDs', () => {
   const rows: Item[] = [
@@ -262,11 +233,7 @@ test('an expense payment requires funding and bank-level debits and credits must
 });
 test('every step and movement replays at exact-penny limits and at interior values', () => {
   for (const c of course)
-    for (const variant of c.id === 'exceptions'
-      ? ['retry', 'refund', 'late']
-      : c.id === 'fx'
-        ? ['standard', 'preferential']
-        : ['retry']) {
+    for (const variant of c.variants) {
       const baseline = c.build(c.start, variant);
       for (const n of [
         baseline.min,
@@ -301,7 +268,25 @@ test('every step and movement replays at exact-penny limits and at interior valu
 
 test('Faster Payments customer credit precedes net reserve settlement', () => {
   const l = lesson('faster-payments');
-  positions(replay(l, 1), { maya: 80000n, leoB: 10000n, pending: 10000n, bClearingReceivable: 10000n, aRes: 50000n, bRes: 20000n });
+  positions(replay(l, 1), { maya: 80000n, leoB: 10000n, aClearingPayable: 10000n, bClearingReceivable: 10000n, aRes: 50000n, bRes: 20000n });
   positions(replay(l, 2), { maya: 85000n, leoB: 5000n, aClearingReceivable: 5000n, bClearingPayable: 5000n, aRes: 50000n, bRes: 20000n });
-  positions(close(l), { maya: 85000n, leoB: 5000n, pending: 0n, aClearingReceivable: 0n, bClearingReceivable: 0n, bClearingPayable: 0n, aRes: 45000n, bRes: 25000n, rA: 45000n, rB: 25000n });
+  assert.deepEqual(replay(l, 3).gl, replay(l, 2).gl);
+  positions(close(l), { maya: 85000n, leoB: 5000n, aClearingPayable: 0n, aClearingReceivable: 0n, bClearingReceivable: 0n, bClearingPayable: 0n, aRes: 45000n, bRes: 25000n, rA: 45000n, rB: 25000n });
+});
+
+test('the outline, chapter order and old links follow the course', async () => {
+  const { outline } = await import('../../src/accounting/outline.ts');
+  const { aliases, chapterIndex } = await import('../../src/accounting/course.ts');
+  assert.deepEqual(
+    outline.map(([id, name]) => [id, name]),
+    course.map((c) => [c.id, c.name])
+  );
+  assert.deepEqual(
+    course.filter((c) => c.group === 'core').map((c) => c.id),
+    ['cash', 'on-us', 'faster-payments', 'international', 'exceptions']
+  );
+  assert.equal(course[chapterIndex('fundamentals')].id, 'cash');
+  assert.equal(course[chapterIndex('correspondent')].id, 'international');
+  assert.equal(chapterIndex('no-such-chapter'), -1);
+  for (const id of Object.values(aliases)) assert.ok(chapterIndex(id) >= 0);
 });

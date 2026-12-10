@@ -1,36 +1,278 @@
 import {
   accounts,
-  decimal,
-  details,
-  definition,
-  roleClass,
   bookNames,
-  value,
+  decimal,
+  definition,
+  details,
   money,
   normalSide,
   reporting,
+  roleClass,
+  value,
 } from './model.ts';
 import { report, reconcile, movement } from './engine.ts';
 import { drawing } from './art.ts';
 import { cashCount, cashItems, matchCashItem } from './cash-controls.ts';
 import type { CashItem } from './cash-controls.ts';
-import type { Book, Lesson, State, Event, Item } from './model.ts';
+import type { Book, Currency, Event, Item, Lesson, Side, State } from './model.ts';
+
+// ── Names ───────────────────────────────────────────────────────────────
+export const bookName = (l: Lesson | undefined, b: Book) => l?.roles?.[b] ?? bookNames[b];
+export const named = (l: Lesson | undefined, text: string) =>
+  text.replace(/\{(alder|beacon|central|issuer)\}/g, (_, b: Book) => bookName(l, b));
+export const nameOf = (l: Lesson | undefined, id: string) => named(l, definition(id).name);
 const human = (k: string) => k.charAt(0).toUpperCase() + k.slice(1);
+const kind = (id: string) => (accounts[id] ? roleClass[accounts[id].role] : 'detail');
 export const classLabel = (id: string) =>
-  accounts[id]
-    ? '<span class="la-class ' +
-      roleClass[accounts[id].role] +
-      '">' +
-      human(roleClass[accounts[id].role]) +
-      '</span>'
-    : '<span class="la-class detail">Detail</span>';
+  '<span class="la-class ' + kind(id) + '">' + human(kind(id)) + '</span>';
 const native = (s: State, id: string) => money(value(s, id), definition(id).currency);
+const ownerBook = (id: string): Book | undefined => {
+  const control = details[id]?.control;
+  return control ? accounts[control].book : accounts[id]?.book;
+};
+
+// ── Tables ──────────────────────────────────────────────────────────────
+// Explicit ARIA roles keep table semantics when the phone layout turns rows into cards.
+interface Cell {
+  html: string;
+  label: string;
+  cls?: string;
+}
+interface Row {
+  cells: Cell[];
+  cls?: string;
+}
+function grid(head: string[], rows: Row[], caption: string, cls: string, rowHeader = 1) {
+  const cell = (c: Cell, i: number) => {
+    const tag = i === rowHeader ? 'th' : 'td';
+    return (
+      '<' +
+      tag +
+      (i === rowHeader ? ' role="rowheader" scope="row"' : ' role="cell"') +
+      ' data-label="' +
+      c.label +
+      '"' +
+      (c.cls ? ' class="' + c.cls + '"' : '') +
+      '>' +
+      c.html +
+      '</' +
+      tag +
+      '>'
+    );
+  };
+  return (
+    '<div class="la-table-wrap ' +
+    cls +
+    '" tabindex="0" role="region" aria-label="' +
+    caption +
+    '"><table role="table"><caption class="la-sr">' +
+    caption +
+    '</caption><thead role="rowgroup"><tr role="row">' +
+    head.map((c) => '<th role="columnheader" scope="col">' + c + '</th>').join('') +
+    '</tr></thead><tbody role="rowgroup">' +
+    rows
+      .map((r) => '<tr role="row"' + (r.cls ? ' class="' + r.cls + '"' : '') + '>' + r.cells.map(cell).join('') + '</tr>')
+      .join('') +
+    '</tbody></table></div>'
+  );
+}
+// Plain tables label each cell, so the phone layout can stack them without losing the headings.
+function table(head: string[], rows: string[][], caption: string, cls = 'la-plain') {
+  return grid(
+    head,
+    rows.map((r) => ({ cells: r.map((html, i) => ({ html, label: head[i] })) })),
+    caption,
+    cls,
+    0
+  );
+}
+
+// ── Journal ─────────────────────────────────────────────────────────────
+export interface PostingRow {
+  book: Book;
+  accountId: string;
+  account: string;
+  cls: string;
+  entity: string;
+  side: Side;
+  amount: bigint;
+  currency: Currency;
+  booked: bigint;
+  opening?: bigint;
+  resulting?: bigint;
+  allocation?: string;
+}
+// One row per posting line. Running balances carry across every journal in the event, so an
+// account that appears twice shows its balance after the first line as the opening of the second.
+export function journalRows(l: Lesson | undefined, e: Event, before?: State): PostingRow[] {
+  const running: Record<string, bigint> = {};
+  const used = new Set<number>();
+  return e.journals.flatMap((j) =>
+    j.lines.map((line) => {
+      const a = accounts[line.account];
+      const up = line.side === normalSide(roleClass[a.role]);
+      const opening =
+        line.account in running
+          ? running[line.account]
+          : before
+            ? value(before, line.account)
+            : undefined;
+      const resulting = opening === undefined ? undefined : opening + (up ? line.amount : -line.amount);
+      if (resulting !== undefined) running[line.account] = resulting;
+      const hit = e.changes.findIndex(
+        (d, i) =>
+          !used.has(i) &&
+          details[d.record].control === line.account &&
+          d.amount === (up ? 1n : -1n) * line.amount
+      );
+      if (hit >= 0) used.add(hit);
+      return {
+        book: j.book,
+        accountId: line.account,
+        account: nameOf(l, line.account),
+        cls: roleClass[a.role],
+        entity: bookName(l, j.book),
+        side: line.side,
+        amount: line.amount,
+        currency: a.currency,
+        booked: reporting(line.amount, a.currency),
+        opening,
+        resulting,
+        allocation: hit >= 0 ? nameOf(l, e.changes[hit].record) : undefined,
+      };
+    })
+  );
+}
+export function postings(
+  l: Lesson,
+  e: Event,
+  before: State,
+  opts: { fresh: boolean; flash: boolean; caption: string }
+) {
+  const rows = journalRows(l, e, before);
+  const foreign = rows.some((r) => r.currency !== 'GBP');
+  const head = ['Entity', 'Account', 'Debit', 'Credit', 'Opening', 'Resulting'];
+  if (foreign) head.push('Booked in GBP');
+  const nil = (label: string): Cell => ({ html: '<span aria-hidden="true">—</span><span class="la-sr">none</span>', label, cls: 'la-nil' });
+  const body = rows.map((p) => {
+    const amount = money(p.amount, p.currency);
+    const cells: Cell[] = [
+      { html: p.entity, label: 'Entity', cls: 'la-c-entity' },
+      {
+        html:
+          '<span class="la-acct">' +
+          p.account +
+          '</span>' +
+          (p.allocation ? '<small class="la-allocation">' + p.allocation + '</small>' : '') +
+          '<small class="la-kind">' +
+          classLabel(p.accountId) +
+          '</small>',
+        label: 'Account',
+        cls: 'la-c-account',
+      },
+      p.side === 'Dr' ? { html: amount, label: 'Debit', cls: 'la-c-amt' } : nil('Debit'),
+      p.side === 'Cr' ? { html: amount, label: 'Credit', cls: 'la-c-amt' } : nil('Credit'),
+      {
+        html: p.opening === undefined ? '—' : money(p.opening, p.currency),
+        label: 'Opening',
+        cls: 'la-c-open',
+      },
+      {
+        html: p.resulting === undefined ? '—' : money(p.resulting, p.currency),
+        label: 'Resulting',
+        cls: 'la-c-result',
+      },
+    ];
+    if (foreign) cells.push({ html: p.side + ' ' + money(p.booked), label: 'Booked in GBP', cls: 'la-c-gbp' });
+    return { cells, cls: 'la-post ' + p.side.toLowerCase() + (opts.fresh ? ' la-new' : '') + (opts.flash ? ' la-flash' : '') };
+  });
+  const books = [...new Set(rows.map((r) => r.book))];
+  const balance = foreign
+    ? '<p class="la-hint la-balance-note">Each entity balances in GBP. ' +
+      books
+        .map((b) => {
+          const dr = rows.filter((r) => r.book === b && r.side === 'Dr').reduce((n, r) => n + r.booked, 0n);
+          const cr = rows.filter((r) => r.book === b && r.side === 'Cr').reduce((n, r) => n + r.booked, 0n);
+          return bookName(l, b) + ': Dr ' + money(dr) + ', Cr ' + money(cr) + '.';
+        })
+        .join(' ') +
+      '</p>'
+    : '';
+  return grid(head, body, opts.caption, 'la-cards la-postings') + balance;
+}
+
+export function openingBook(l: Lesson, s: State) {
+  const rows = Object.keys(s.gl).map((id) => ({
+    cells: [
+      { html: bookName(l, accounts[id].book), label: 'Entity', cls: 'la-c-entity' },
+      {
+        html: '<span class="la-acct">' + nameOf(l, id) + '</span><small class="la-kind">' + classLabel(id) + '</small>',
+        label: 'Account',
+        cls: 'la-c-account',
+      },
+      { html: native(s, id), label: 'Balance', cls: 'la-c-result' },
+    ] as Cell[],
+  }));
+  return grid(['Entity', 'Account', 'Balance'], rows, 'Opening general ledger balances', 'la-cards la-postings la-opening');
+}
+
+// ── Customer subledger ──────────────────────────────────────────────────
+const claimRoles = ['deposit', 'tokens', 'redemption'];
+const customerRecords = (s: State) =>
+  Object.keys(s.records).filter((id) => {
+    const c = details[id].control;
+    return c && claimRoles.includes(accounts[c].role);
+  });
+export function subledger(l: Lesson, b: State, s: State) {
+  const ids = customerRecords(s);
+  if (!ids.length) return '<p class="la-hint">No customer accounts in this example.</p>';
+  const rows = ids.map((id) => {
+    const moved = value(b, id) !== value(s, id);
+    return {
+      cls: moved ? 'la-moved' : '',
+      cells: [
+        { html: bookName(l, ownerBook(id)!), label: 'Entity', cls: 'la-c-entity' },
+        {
+          html: '<span class="la-acct">' + nameOf(l, id) + '</span>' + (moved ? '<small class="la-allocation">Changed at this step</small>' : ''),
+          label: 'Account',
+          cls: 'la-c-account',
+        },
+        { html: native(b, id), label: 'Opening', cls: 'la-c-open' },
+        { html: native(s, id), label: 'Resulting', cls: 'la-c-result' },
+      ] as Cell[],
+    };
+  });
+  const controls = [...new Set(ids.map((id) => details[id].control!))];
+  const ties = controls
+    .map((c) => {
+      const members = ids.filter((id) => details[id].control === c);
+      return (
+        '<li>' +
+        bookName(l, accounts[c].book) +
+        ' GL · ' +
+        nameOf(l, c) +
+        ' <b>' +
+        native(s, c) +
+        '</b> = ' +
+        (members.length === 1 ? 'the account above' : 'the ' + members.length + ' accounts above') +
+        '</li>'
+      );
+    })
+    .join('');
+  return (
+    grid(['Entity', 'Account', 'Opening', 'Resulting'], rows, 'Customer subledger at this step', 'la-cards la-postings la-ledger-rows') +
+    '<ul class="la-ties">' +
+    ties +
+    '</ul>'
+  );
+}
+
+// ── Physical cash or flow of value ──────────────────────────────────────
 export function diagram(l: Lesson, b: State, s: State, e?: Event, animateMovement = false) {
   const m = movement(b, s, e);
   const markers = s.history.findLast((step) => step.scene)?.scene ?? l.markers;
   const nodes = markers
     .map((node) => {
-      const d = definition(node.ref);
       const glow = m && (node.id === m.from || node.id === m.to);
       return (
         '<div class="la-node' +
@@ -39,11 +281,11 @@ export function diagram(l: Lesson, b: State, s: State, e?: Event, animateMovemen
         '">' +
         drawing(node.icon, node.ref === 'wallet' && value(s, 'wallet') > 0n) +
         '<strong>' +
-        node.name +
+        named(l, node.name) +
         '</strong><span>' +
         native(s, node.ref) +
         '</span><small>' +
-        (l.cashLocations?.includes(node.ref) ? 'Expected · ' + d.name : d.name) +
+        (l.cashLocations?.includes(node.ref) ? 'Register · expected cash' : nameOf(l, node.ref)) +
         '</small></div>'
       );
     })
@@ -51,136 +293,349 @@ export function diagram(l: Lesson, b: State, s: State, e?: Event, animateMovemen
   const caption = m
     ? m.label + ' · ' + money(m.amount, definition(m.ref).currency)
     : e?.journals.length
-      ? 'Accounting entry · no external transfer'
+      ? 'Book entry only · nothing changes hands'
       : e
-        ? 'No transfer of value at this step'
-        : 'Opening balances';
+        ? 'Nothing moved at this step'
+        : 'Opening position';
   const edge = m
-    ? markers.find((x) => x.id === m.from)?.name + ' → ' + markers.find((x) => x.id === m.to)?.name
-    : l.cashLocations
-      ? 'Customer and branch locations'
-      : 'Ownership and account records';
-  const centre = (id: string) =>
-    ((markers.findIndex((node) => node.id === id) + 0.5) * 100) / markers.length;
+    ? named(l, markers.find((x) => x.id === m.from)!.name) + ' → ' + named(l, markers.find((x) => x.id === m.to)!.name)
+    : '';
+  const centre = (id: string) => ((markers.findIndex((node) => node.id === id) + 0.5) * 100) / markers.length;
   const path = m ? ' style="--from:' + centre(m.from) + '%;--to:' + centre(m.to) + '%"' : '';
   const route = m
     ? '<i aria-hidden="true" class="la-route' + (animateMovement ? ' revealed' : '') + '"' + path + '></i>'
     : '';
-  const cashBooks = l.cashLocations
-    ? '<div class="la-book-link"><div><span class="la-label">Customer subledger</span><strong>Customer’s account <b>' +
-      native(s, 'maya') +
-      '</b></strong></div><div><span class="la-label">Bank general ledger</span><strong>Customer deposits <b>' +
-      native(s, 'deposits') +
-      '</b></strong></div><p>Customer’s balance is included in the deposit control. Both records describe the same obligation.</p></div>'
-    : '';
   return (
-    '<figure class="la-map"><figcaption><span class="la-label">' +
-    (l.cashLocations ? 'Physical cash · custody' : 'Flow of value') +
-    '</span><span class="la-map-state">' +
-    (e ? e.id : 'Opening') +
-    '</span></figcaption><div class="la-nodes">' +
+    '<figure class="la-map"><div class="la-nodes">' +
     route +
     nodes +
-    '</div><div class="la-flow' +
+    '</div><figcaption class="la-flow' +
     (m ? ' moving' : '') +
     '"><i aria-hidden="true"></i><b>' +
     caption +
-    '</b><span>' +
-    edge +
-    '</span></div></figure>' +
-    cashBooks
+    '</b>' +
+    (edge ? '<span>' + edge + '</span>' : '') +
+    '</figcaption></figure>'
   );
 }
-function table(head: string[], rows: string[][], caption: string) {
-  return (
-    '<div class="la-table-wrap" tabindex="0" role="region" aria-label="' +
-    caption +
-    '"><table><caption class="la-sr">' +
-    caption +
-    '</caption><thead><tr>' +
-    head.map((c) => '<th scope="col">' + c + '</th>').join('') +
-    '</tr></thead><tbody>' +
-    rows
-      .map(
-        (r) =>
-          '<tr>' +
-          r.map((c, i) => (i ? '<td>' + c + '</td>' : '<th scope="row">' + c + '</th>')).join('') +
-          '</tr>'
-      )
-      .join('') +
-    '</tbody></table></div>'
-  );
-}
-const signed = (n: bigint, id: string) => (n > 0n ? '+' : '') + money(n, definition(id).currency);
-export function journals(e?: Event, before?: State, after?: State) {
-  if (!e?.journals.length)
-    return (
-      '<p class="la-empty">' +
-      (e
-        ? 'This step records information. The bank has no new debit or credit to post.'
-        : 'The journal is empty. Step through the transaction to see its first debit and credit.') +
-      '</p>'
-    );
-  return e.journals
-    .map((j) => {
-      const multi = j.lines.some((l) => accounts[l.account].currency === 'USD');
-      const lineName = (id: string, side: string, amount: bigint) => {
-        const a = accounts[id],
-          nativeSign = side === normalSide(roleClass[a.role]) ? 1n : -1n;
-        const allocation = e.changes.find(
-          (d) => details[d.record].control === id && d.amount === nativeSign * amount
-        );
-        return (
-          a.name +
-          (allocation
-            ? '<small class="la-allocation">' + details[allocation.record].name + '</small>'
-            : '')
-        );
-      };
-      const rows = j.lines.map((l) => [
-        lineName(l.account, l.side, l.amount),
-        classLabel(l.account),
-        l.side === 'Dr' ? money(l.amount, accounts[l.account].currency) : '—',
-        l.side === 'Cr' ? money(l.amount, accounts[l.account].currency) : '—',
-        ...(before && after ? [native(before, l.account), native(after, l.account)] : []),
-        ...(multi ? [l.side + ' ' + money(reporting(l.amount, accounts[l.account].currency))] : []),
-      ]);
+export function countPanel(l: Lesson, s: State, counts: Record<string, bigint>) {
+  return (l.cashLocations ?? [])
+    .map((location) => {
+      const proof = cashCount(l, s, location, counts[location]);
+      const currency = details[location].currency;
+      const diff = proof.difference;
       return (
-        '<h4>' +
-        bookNames[j.book] +
-        ' · General ledger</h4>' +
-        table(
-          ['Account', 'Class', 'Debit', 'Credit', ...(before && after ? ['Before step', 'After step'] : []), ...(multi ? ['Booked GBP'] : [])],
-          rows,
-          'Journal for ' + bookNames[j.book]
-        )
+        '<form class="la-count-form" data-location="' +
+        location +
+        '"><label for="la-count-' +
+        location +
+        '">Count ' +
+        (location === 'till' ? 'the drawer' : 'the vault') +
+        ' <small>Register expects ' +
+        money(proof.expected, currency) +
+        '</small></label><span class="la-count-row"><input id="la-count-' +
+        location +
+        '" inputmode="decimal" autocomplete="off" aria-describedby="la-count-result-' +
+        location +
+        '" value="' +
+        (proof.observed === undefined ? '' : decimal(proof.observed)) +
+        '"><button class="la-edit" type="submit">Compare</button></span><p role="status" id="la-count-result-' +
+        location +
+        '" class="la-check-status ' +
+        (diff ? 'warn' : '') +
+        '">' +
+        countResult(diff, currency) +
+        '</p></form>'
       );
     })
     .join('');
 }
-export function balances(b: State, s: State, book: Book) {
+// A difference is an open exception. The booked balances stay as recorded until someone explains it.
+export function countResult(diff: bigint | undefined, currency: Currency) {
+  if (diff === undefined) return 'No count entered.';
+  if (diff === 0n) return 'Count matches the register.';
+  return money(diff < 0n ? -diff : diff, currency) + (diff < 0n ? ' short' : ' over') + '. Exception open.';
+}
+
+// ── Still open ──────────────────────────────────────────────────────────
+export interface OpenItem {
+  text: string;
+  note?: string;
+  warn?: boolean;
+}
+// A count difference found at one step stays open at later steps until someone explains it.
+export interface CountException {
+  at: string;
+  location: string;
+  difference: bigint;
+}
+export interface Context {
+  counts: CountException[];
+  sample: string;
+  wrongCustomer: boolean;
+}
+const inFlight = (l: Lesson, id: string) =>
+  ['payable', 'receivable'].includes(accounts[id].role) || !!l.open?.[id];
+const statusText: Record<string, string> = {
+  pending: 'awaiting confirmation',
+  unknown: 'no confirmation by the cut-off',
+  rejected: 'rejected, customer still debited',
+  settled: 'settled',
+  refunded: 'refunded to the customer',
+};
+const advices = (s: State) => s.history.flatMap((h) => (h.advice ? [h.advice] : []));
+const reported = (s: State) => s.history.flatMap((h) => h.statementItems ?? []);
+export function sampleItems(l: Lesson, e: Event | undefined, sample: string): Item[] | undefined {
+  if (e?.task !== 'statement' || !l.samples) return undefined;
+  return (l.samples.find((x) => x.id === sample) ?? l.samples[0]).items;
+}
+// The chosen statement sample checked against our records. The statement task, Still open,
+// the evidence table and the decision table all read this one result.
+export function sampleCheck(l: Lesson, b: State, s: State, e: Event | undefined, sample: string) {
+  const items = sampleItems(l, e, sample);
+  if (!items) return undefined;
+  const issues = reconcile(advices(s), items);
+  const closing = value(b, 'statement') + items.reduce((n, x) => n + (x.to === 'Sending bank' ? x.amount : -x.amount), 0n);
+  const failed = new Map<string, string[]>();
+  for (const issue of issues) {
+    const [ref, reason] = issue.split(' · ');
+    failed.set(ref, [...(failed.get(ref) ?? []), reason]);
+  }
+  return { items, issues, failed, closing, agrees: closing === value(s, 'nostro') };
+}
+export function openItems(l: Lesson, b: State, s: State, e: Event | undefined, ctx: Context) {
+  const open: OpenItem[] = [];
+  const cleared: OpenItem[] = [];
+  for (const id of Object.keys(s.gl)) {
+    if (!inFlight(l, id)) continue;
+    const label = bookName(l, accounts[id].book) + ' · ' + nameOf(l, id);
+    if (value(s, id) !== 0n)
+      open.push({
+        text: label + ' <b>' + native(s, id) + '</b>',
+        note:
+          l.open?.[id] ??
+          (accounts[id].role === 'payable' ? 'Owed until paid or cancelled.' : 'Due to the bank until received.'),
+      });
+    else if (value(b, id) !== 0n) cleared.push({ text: label + ' ' + native(b, id) + ' → ' + native(s, id) });
+  }
+  for (const op of Object.values(s.ops)) {
+    const before = b.ops[op.ref];
+    const text =
+      'Payment ' + op.ref + ' · ' + statusText[op.status] + (op.attempt > 1 ? ' · attempt ' + op.attempt : '');
+    if (op.status === 'settled' || op.status === 'refunded') {
+      if (before?.status !== op.status) cleared.push({ text });
+    } else open.push({ text, warn: op.status !== 'pending' });
+  }
+  const matched = new Set(reported(s).map((x) => x.ref));
+  for (const x of advices(s))
+    if (!matched.has(x.ref))
+      open.push({
+        text: x.ref + ' · not yet on the correspondent’s statement',
+        note: 'Closes when a statement entry matches it by reference, direction and amount.',
+      });
+  const check = sampleCheck(l, b, s, e, ctx.sample);
+  for (const x of reported(s))
+    if (!check?.failed.has(x.ref) && !reported(b).some((y) => y.ref === x.ref))
+      cleared.push({ text: x.ref + ' · matched on the statement' });
+  for (const issue of check?.issues ?? [])
+    open.push({
+      text: issue,
+      warn: true,
+      note: check!.agrees ? 'Item check failed while the closing balance agrees.' : 'Item check failed and the closing balance differs.',
+    });
+  const receipt = l.cashLocations ? s.history.flatMap((h) => cashItems(h) ?? []) : [];
+  if (ctx.wrongCustomer && receipt.length)
+    open.push({ text: 'D01 · receipt names Customer, posting names Beneficiary', warn: true, note: 'The cash count and the deposit total can both agree while the wrong customer is credited.' });
+  for (const x of ctx.counts) {
+    if (x.difference === 0n) continue;
+    const size = money(x.difference < 0n ? -x.difference : x.difference);
+    open.push({
+      text: 'Teller 01 drawer · ' + size + (x.difference < 0n ? ' short' : ' over') + ' at the count after ' + x.at + ' · exception open',
+      warn: true,
+      note:
+        'Booked balances stay as posted. Customer’s account shows ' +
+        native(s, 'maya') +
+        '. If the difference stays unexplained, a bank may book it to a cash shortage account under its own procedure.',
+    });
+  }
+  const owed = customerRecords(s)
+    .filter((id) => value(s, id) > 0n)
+    .map((id) => bookName(l, ownerBook(id)!) + ' owes ' + details[id].owner + ' <b>' + native(s, id) + '</b>');
+  return { open, cleared, owed };
+}
+export function openPanel(l: Lesson, b: State, s: State, e: Event | undefined, ctx: Context) {
+  const { open, cleared, owed } = openItems(l, b, s, e, ctx);
+  const list = (xs: OpenItem[], cls: string) =>
+    '<ul class="la-items ' +
+    cls +
+    '">' +
+    xs
+      .map(
+        (x) =>
+          '<li class="' +
+          (x.warn ? 'warn' : '') +
+          '"><span>' +
+          x.text +
+          '</span>' +
+          (x.note ? '<small>' + x.note + '</small>' : '') +
+          '</li>'
+      )
+      .join('') +
+    '</ul>';
+  return (
+    (open.length ? list(open, 'open') : '<p class="la-hint">Nothing in flight at this step.</p>') +
+    (cleared.length ? '<h4>Cleared at this step</h4>' + list(cleared, 'cleared') : '') +
+    (owed.length ? '<h4>Owed to customers</h4><p class="la-owed">' + owed.join('<br>') + '</p>' : '')
+  );
+}
+
+// ── Evidence ────────────────────────────────────────────────────────────
+// Stages are rows and payments are columns, so one or two payments fit beside Still open.
+export function evidenceTrail(l: Lesson, s: State, e: Event | undefined, failed = new Map<string, string[]>()) {
+  if (!l.proofs) return '';
+  const held = new Map<string, string>();
+  for (const h of s.history) for (const [ref, stage, doc] of h.marks ?? []) held.set(ref + '|' + stage, doc);
+  const fresh = new Set((e?.marks ?? []).map(([ref, stage]) => ref + '|' + stage));
+  const head = ['Stage', ...l.proofs.refs.map(([, label]) => label)];
+  const rows = l.proofs.stages.map(([key, stage]) => ({
+    cells: [
+      { html: stage, label: 'Stage', cls: 'la-c-account' },
+      ...l.proofs!.refs.map(([ref, label, skip]) => {
+        if (skip?.includes(key)) return { html: '<span class="la-muted">Does not apply</span>', label: label.split(' · ')[0], cls: 'la-missing' };
+        const doc = held.get(ref + '|' + key);
+        const now = fresh.has(ref + '|' + key);
+        const bad = key === 'statement' && doc ? failed.get(ref) : undefined;
+        if (bad) return { html: '<b class="la-bad">camt.053 · ' + bad.join(', ') + '</b>', label: label.split(' · ')[0], cls: 'la-held' };
+        return {
+          html: doc ? (now ? '<b>' + doc + '</b>' : doc) : '<span class="la-muted">Not yet</span>',
+          label: label.split(' · ')[0],
+          cls: doc ? (now ? 'la-held la-fresh' : 'la-held') : 'la-missing',
+        };
+      }),
+    ] as Cell[],
+  }));
+  return grid(head, rows, 'Evidence held for each payment', 'la-cards la-trail-table', 0);
+}
+export function decisions(l: Lesson, s: State, failed = new Map<string, string[]>()) {
+  const op = Object.values(s.ops).at(-1);
+  if (!op || !l.stages.some((x) => x.knows)) return '';
+  const st = op.status;
+  const contradicted = failed.has(op.ref);
+  const rows: [string, string, string][] = [
+    [
+      'Wait',
+      'No definitive outcome yet, and the tracker shows the payment in progress',
+      st === 'pending' || st === 'unknown' ? 'Justified now' : 'Not needed',
+    ],
+    [
+      'Resend',
+      'A definitive rejection of the last attempt, and corrected details',
+      st === 'rejected' ? 'Allowed' : st === 'settled' || st === 'refunded' ? 'Not needed' : 'Blocked · no rejection on file',
+    ],
+    [
+      'Refund',
+      'A definitive rejection or return, and no debit on the statement',
+      st === 'rejected' ? 'Allowed' : st === 'refunded' ? 'Done' : st === 'settled' ? 'Not allowed · payment settled' : 'Blocked · no rejection on file',
+    ],
+    [
+      'Close',
+      'Debit notification or statement entry, with the credit confirmation; or a completed refund',
+      contradicted
+        ? 'Blocked · ' + op.ref + ' fails the statement check'
+        : st === 'settled' || st === 'refunded'
+          ? 'Allowed'
+          : 'Blocked · outcome not proven',
+    ],
+  ];
+  return (
+    '<h4>What each next step needs</h4>' +
+    table(['Action', 'Evidence needed', 'Now'], rows.map((r) => [...r]), 'Decision evidence for ' + op.ref, 'la-cards la-stack')
+  );
+}
+
+// ── Tasks ───────────────────────────────────────────────────────────────
+export function receiptTask(l: Lesson, s: State, wrongCustomer: boolean) {
+  const tickets = s.history.flatMap((h) => cashItems(h) ?? []);
+  if (!tickets.length) return '';
+  const itemText = (x: CashItem) =>
+    nameOf(l, x.customer) +
+    ' · ' +
+    (x.customerChange < 0n ? 'Dr ' : 'Cr ') +
+    money(x.customerChange < 0n ? -x.customerChange : x.customerChange, x.currency);
+  const rows = tickets.map(({ voucher, entry }, i) => {
+    const sample = i === 0 && wrongCustomer ? { ...entry, customer: 'leo' } : entry;
+    const issues = matchCashItem(voucher, sample);
+    return [
+      voucher.ref + ' · ' + details[voucher.customer].owner + (voucher.customerChange < 0 ? ' withdraws ' : ' deposits ') + money(voucher.customerChange < 0n ? -voucher.customerChange : voucher.customerChange, voucher.currency),
+      sample.customer === 'leo' ? 'Beneficiary’s account · Cr ' + money(sample.customerChange, sample.currency) : itemText(sample),
+      issues.length ? '<b class="la-bad">' + issues.join(', ') + '</b>' : 'Matched',
+    ];
+  });
+  return (
+    '<label class="la-field">Posting extract <select id="la-cash-sample"><option value="posted">As posted</option><option value="other" ' +
+    (wrongCustomer ? 'selected' : '') +
+    '>Example error · credited to Beneficiary</option></select></label>' +
+    table(['Voucher', 'Customer posting', 'Check'], rows, 'Vouchers matched to customer postings', 'la-cards la-stack') +
+    (wrongCustomer
+      ? '<p class="la-check-status warn">The amount agrees with cash on hand and with the deposit total. Only the name on the posting is wrong. This sample changes the extract, not the books.</p>'
+      : '')
+  );
+}
+export function statementTask(l: Lesson, b: State, s: State, e: Event, sample: string) {
+  const check = sampleCheck(l, b, s, e, sample);
+  if (!check) return '';
+  const { items, issues, closing } = check;
+  const expected = advices(s);
+  const line = (x: Item) => x.ref + ' · ' + (x.to === 'Sending bank' ? 'credit ' : 'debit ') + money(x.amount, x.currency);
+  const refs = [...new Set([...expected, ...items].map((x) => x.ref))];
+  const rows = refs.map((ref) => {
+    const a = expected.find((x) => x.ref === ref);
+    const r = items.filter((x) => x.ref === ref);
+    const bad = check.failed.get(ref);
+    return [
+      a ? line(a) : '—',
+      r.length ? r.map(line).join('<br>') : '—',
+      bad ? '<b class="la-bad">' + bad.join(', ') + '</b>' : 'Matched',
+    ];
+  });
+  const nostro = value(s, 'nostro');
+  return (
+    '<label class="la-field">Statement sample <select id="la-sample">' +
+    l.samples!.map((x) => '<option value="' + x.id + '" ' + (x.id === sample ? 'selected' : '') + '>' + x.label + '</option>').join('') +
+    '</select></label>' +
+    table(['Expected from our books', 'On the statement', 'Item check'], rows, 'Statement entries matched to our records', 'la-cards la-stack') +
+    '<div class="la-checks"><p class="la-check-status ' +
+    (closing === nostro ? '' : 'warn') +
+    '">Balance check · statement ' +
+    money(closing, 'USD') +
+    ', Nostro ' +
+    money(nostro, 'USD') +
+    (closing === nostro ? ' · agrees' : ' · differs') +
+    '</p><p class="la-check-status ' +
+    (issues.length ? 'warn' : '') +
+    '">Item check · ' +
+    (issues.length ? issues.length + ' exception' + (issues.length === 1 ? '' : 's') : 'all entries match') +
+    '</p></div>'
+  );
+}
+
+// ── More views ──────────────────────────────────────────────────────────
+const signed = (n: bigint, id: string) => (n > 0n ? '+' : '') + money(n, definition(id).currency);
+export function balances(l: Lesson, b: State, s: State, book: Book) {
   const ids = Object.keys(s.gl).filter((id) => accounts[id].book === book);
   const rows = (keys: string[]) =>
-    keys.map((id) => [
-      definition(id).name,
-      classLabel(id),
-      native(b, id),
-      signed(value(s, id) - value(b, id), id),
-      native(s, id),
-    ]);
+    keys.map((id) => [nameOf(l, id), classLabel(id), native(b, id), signed(value(s, id) - value(b, id), id), native(s, id)]);
   const dimensions = ['Account', 'Class', 'Before', 'Change', 'After'];
-  const memos = Object.keys(s.records).filter(
-    (id) => !details[id].control || accounts[details[id].control!].book === book
-  );
+  const memos = Object.keys(s.records).filter((id) => ownerBook(id) === book || (!details[id].control && book === 'alder'));
   return (
     table(dimensions, rows(ids), 'General ledger positions') +
     (memos.length
-      ? '<h4>Customer and evidence records</h4><p class="la-hint">These records explain ownership or report a balance. They are excluded from the GL totals.</p>' +
+      ? '<h4>Customer, custody and evidence records</h4><p class="la-hint">These records explain who owns a balance or where cash sits. They are not added to the GL totals.</p>' +
         table(dimensions, rows(memos), 'Supporting records')
       : '')
   );
 }
-export function tAccount(s: State, l: Lesson, id: string) {
+export function tAccount(l: Lesson, s: State, id: string) {
   const meta = accounts[id];
   if (!meta) return '';
   const side = normalSide(roleClass[meta.role]);
@@ -211,7 +666,7 @@ export function tAccount(s: State, l: Lesson, id: string) {
     '</p>'
   );
 }
-export function financials(b: State, s: State, book: Book) {
+export function financials(l: Lesson, b: State, s: State, book: Book) {
   const x = report(b, book),
     y = report(s, book);
   const data: [string, bigint, bigint, string][] = [
@@ -231,18 +686,12 @@ export function financials(b: State, s: State, book: Book) {
   const banks = [...new Set(Object.keys(s.gl).map((id) => accounts[id].book))];
   const comparison =
     banks.length > 1
-      ? '<h4>Positions across the books</h4>' +
+      ? '<h4>All entities at this step</h4>' +
         table(
           ['Entity', 'Assets', 'Liabilities', 'Equity', 'Profit'],
           banks.map((bank) => {
             const r = report(s, bank);
-            return [
-              bookNames[bank],
-              money(r.asset),
-              money(r.liability),
-              money(r.closingEquity),
-              money(r.profit),
-            ];
+            return [bookName(l, bank), money(r.asset), money(r.liability), money(r.closingEquity), money(r.profit)];
           }),
           'All entities in GBP at this step'
         )
@@ -255,18 +704,13 @@ export function financials(b: State, s: State, book: Book) {
     '<small>Liabilities</small></span><i>+</i><span>' +
     money(y.closingEquity) +
     '<small>Equity</small></span></div>' +
-    table(
-      ['GBP reporting view', 'Before', 'After', 'Change'],
-      rows,
-      'Balance sheet and profit and loss'
-    ) +
+    table(['GBP reporting view', 'Before', 'After', 'Change'], rows, 'Balance sheet and profit and loss') +
     comparison +
-    '<details><summary>Trial balance</summary>' +
-    trial(s, book) +
-    '</details>'
+    '<h4>Trial balance</h4>' +
+    trial(l, s, book)
   );
 }
-function trial(s: State, book: Book) {
+function trial(l: Lesson, s: State, book: Book) {
   let dr = 0n,
     cr = 0n;
   const rows = Object.entries(s.gl)
@@ -277,22 +721,13 @@ function trial(s: State, book: Book) {
         gbp = reporting(n, a.currency);
       if (left) dr += gbp;
       else cr += gbp;
-      return [a.name, left ? money(gbp) : '—', left ? '—' : money(gbp)];
+      return [nameOf(l, id), left ? money(gbp) : '—', left ? '—' : money(gbp)];
     });
   rows.push(['Total', money(dr), money(cr)]);
   return table(['GL balance in GBP', 'Debit', 'Credit'], rows, 'Trial balance');
 }
-export function evidence(
-  l: Lesson,
-  s: State,
-  e: Event | undefined,
-  fault: string,
-  counts: Record<string, bigint>,
-  wrongCustomer: boolean
-) {
-  const lines: string[] = [
-    e?.evidence ?? 'Opening positions checked against each book and its control accounts.',
-  ];
+export function controls(l: Lesson, s: State) {
+  const lines: string[] = [];
   const controlIds = new Set(
     Object.keys(s.records)
       .map((id) => details[id].control)
@@ -303,209 +738,14 @@ export function evidence(
       .filter((k) => details[k].control === id)
       .reduce((v, k) => v + s.records[k], 0n);
     lines.push(
-      accounts[id].name +
-        ' ' +
-        native(s, id) +
-        ' · supporting records ' +
-        money(sum, accounts[id].currency) +
-        '.'
+      bookName(l, accounts[id].book) + ' · ' + nameOf(l, id) + ' ' + native(s, id) + ' · records ' + money(sum, accounts[id].currency) + (sum === s.gl[id] ? ' · agrees' : ' · differs')
     );
   }
   for (const [a, b] of l.pairs)
     lines.push(
-      accounts[a].name +
-        ' ' +
-        native(s, a) +
-        ' agrees with ' +
-        (accounts[b]
-          ? bookNames[accounts[b].book] + '’s ' + accounts[b].name.toLowerCase()
-          : details[b].name.toLowerCase()) +
-        '.'
+      bookName(l, accounts[a].book) + ' · ' + nameOf(l, a) + ' ' + native(s, a) + ' · ' + bookName(l, ownerBook(b)!) + ' · ' + nameOf(l, b) + ' ' + native(s, b) + (value(s, a) === value(s, b) ? ' · agrees' : ' · differs')
     );
-  if ('statement' in s.records) {
-    for (const [a, b] of [
-      ['statement', 'nostro'],
-      ['fundStmt', 'funding'],
-    ]) {
-      const diff = value(s, b) - value(s, a);
-      lines.push(
-        details[a].name +
-          ' ' +
-          native(s, a) +
-          ' · ' +
-          (diff
-            ? 'awaiting statement for a net movement of ' + money(diff, 'USD')
-            : 'matches the GL mirror') +
-          '.'
-      );
-    }
-  }
-  const op = Object.values(s.ops).at(-1);
-  const owe = Object.entries(s.gl)
-    .filter(([id, v]) => roleClass[accounts[id].role] === 'liability' && v > 0n)
-    .map(([id]) => bookNames[accounts[id].book] + ' · ' + accounts[id].name + ' ' + native(s, id));
-  return (
-    '<p class="la-check-status ' +
-    (op && ['pending', 'unknown', 'rejected'].includes(op.status) ? 'warn' : '') +
-    '">' +
-    (op
-      ? 'Payment ' + op.ref + ' · ' + op.status + ' · attempt ' + op.attempt
-      : 'Evidence at this step') +
-    '</p><ul class="la-list">' +
-    lines.map((x) => '<li>' + x + '</li>').join('') +
-    '</ul><h4>Who is still owed money?</h4><p>' +
-    (owe.join('<br>') || 'No outstanding liability in these opening books.') +
-    '</p>' +
-    (l.cashLocations ? branchEvidence(l, s, counts, wrongCustomer) : '') +
-    (l.id === 'exceptions' ? mismatch(fault) : '')
-  );
-}
-export function mismatch(fault: string) {
-  const refs: Item[] = [
-    { ref: 'P-41', from: 'Customer', to: 'Beneficiary', amount: 4000n, currency: 'GBP' },
-    { ref: 'P-42', from: 'Customer', to: 'Ana', amount: 6000n, currency: 'GBP' },
-  ];
-  const actual = refs.map((x) => ({ ...x }));
-  if (fault === 'amount') {
-    actual[0].amount = 6000n;
-    actual[1].amount = 4000n;
-  }
-  if (fault === 'owner') {
-    actual[0].to = 'Ana';
-  }
-  if (fault === 'duplicate') {
-    actual[1].ref = 'P-41';
-  }
-  const issues = reconcile(refs, actual);
-  return (
-    '<h4>Can two wrong statements close at £100?</h4><p class="la-hint">A separate two-payment exercise. Both statements total £100. Match the identifiers and beneficiaries.</p><label class="la-field">Statement sample <select id="la-fault">' +
-    [
-      ['clean', 'Correct entries'],
-      ['amount', 'Swapped amounts'],
-      ['owner', 'Wrong beneficiary'],
-      ['duplicate', 'Duplicate and missing reference'],
-    ]
-      .map(
-        ([v, t]) =>
-          '<option value="' + v + '" ' + (v === fault ? 'selected' : '') + '>' + t + '</option>'
-      )
-      .join('') +
-    '</select></label>' +
-    table(
-      ['Expected', 'Reported'],
-      refs.map((r, i) => [
-        r.ref + ' · ' + r.to + ' · ' + money(r.amount),
-        actual[i].ref + ' · ' + actual[i].to + ' · ' + money(actual[i].amount),
-      ]),
-      'Item-level matching example'
-    ) +
-    '<p class="la-check-status ' +
-    (issues.length ? 'warn' : '') +
-    '">' +
-    (issues.join('<br>') || 'Both references, amounts and beneficiaries match.') +
-    '</p>'
-  );
-}
-
-function branchEvidence(
-  l: Lesson,
-  s: State,
-  observations: Record<string, bigint>,
-  wrongCustomer: boolean
-) {
-  const tickets = s.history.flatMap((e) => cashItems(e) ?? []);
-  const itemText = (x: CashItem) =>
-    details[x.customer].name +
-    ' · ' +
-    (x.customerChange < 0n ? 'Dr ' : 'Cr ') +
-    money(x.customerChange < 0n ? -x.customerChange : x.customerChange, x.currency);
-  const canChangeExtract = l.id === 'fundamentals' && tickets.length > 0;
-  const items = tickets.map(({ voucher, entry }) => {
-    const sample = canChangeExtract && wrongCustomer ? { ...entry, customer: 'leo' } : entry;
-    const issues = matchCashItem(voucher, sample);
-    return [
-      voucher.ref + ' · ' + details[voucher.location].name,
-      details[voucher.customer].owner +
-        ' · ' +
-        (voucher.customerChange < 0n ? 'withdraws ' : 'deposits ') +
-        money(
-          voucher.customerChange < 0n ? -voucher.customerChange : voucher.customerChange,
-          voucher.currency
-        ),
-      itemText(sample),
-      issues.join(', ') || 'Matched',
-    ];
-  });
-  const receiptProof =
-    '<h4>Which customer was credited or debited?</h4>' +
-    (items.length
-      ? (canChangeExtract
-          ? '<label class="la-field">Customer posting extract <select id="la-cash-sample"><option value="posted">As posted</option><option value="other" ' +
-            (wrongCustomer ? 'selected' : '') +
-            '>Example error · credited to Beneficiary</option></select></label>'
-          : '') +
-        table(
-          ['Ticket / location', 'Counter voucher', 'Customer posting', 'Check'],
-          items,
-          'Cash voucher matched to customer detail'
-        ) +
-        (canChangeExtract && wrongCustomer
-          ? '<p class="la-check-status warn">The amount still agrees with the cash and deposit control totals. The voucher names Customer and the sample extract credits Beneficiary. Changing this sample leaves the booked journal intact.</p>'
-          : '')
-      : '<p class="la-hint">The first counter voucher appears when cash changes hands.</p>');
-  const locations = l.cashLocations!.filter(
-    (id, index) => index === 0 || s.history.some((e) => e.changes.some((c) => c.record === id))
-  );
-  const forms = locations.map((location) => {
-    const proof = cashCount(l, s, location, observations[location]);
-    const currency = details[location].currency;
-    const name = location === 'till' ? 'Teller 01 drawer' : 'Branch vault';
-    const diff = proof.difference;
-    const result =
-      diff === undefined
-        ? 'Awaiting a physical count.'
-        : diff === 0n
-          ? 'Count matches the register.'
-          : money(diff < 0n ? -diff : diff, currency) + (diff < 0n ? ' short.' : ' over.');
-    return (
-      '<section class="la-cash-count"><h5>' +
-      name +
-      ' · ' +
-      currency +
-      '</h5><p>Opening ' +
-      money(proof.opening, currency) +
-      ' · net recorded movement ' +
-      (proof.movement > 0n ? '+' : '') +
-      money(proof.movement, currency) +
-      ' · expected <b>' +
-      money(proof.expected, currency) +
-      '</b></p><form class="la-count-form la-field" data-location="' +
-      location +
-      '"><label for="la-count-' +
-      location +
-      '">Physical count (' +
-      currency +
-      ')</label><input id="la-count-' +
-      location +
-      '" inputmode="decimal" aria-describedby="la-count-result-' +
-      location +
-      '" value="' +
-      (proof.observed === undefined ? '' : decimal(proof.observed)) +
-      '"><button class="la-edit" type="submit">Compare count</button></form><p role="status" id="la-count-result-' +
-      location +
-      '" class="la-check-status ' +
-      (diff !== undefined && diff !== 0n ? 'warn' : '') +
-      '">' +
-      result +
-      (diff !== undefined && diff !== 0n
-        ? ' Recount and investigate. Customer’s balance stays as booked.'
-        : '') +
-      '</p></section>'
-    );
-  });
-  return (
-    receiptProof +
-    '<h4>Does the physical cash agree?</h4><p class="la-hint">Enter a separate count of the notes and coins at this point in the branch day. You can try a short or over count. Comparing evidence creates no journal.</p>' +
-    forms.join('')
-  );
+  if ('statement' in s.records)
+    lines.push('Correspondent statement ' + native(s, 'statement') + ' · Nostro ' + native(s, 'nostro'));
+  return '<h4>Controls at this step</h4><ul class="la-list">' + lines.map((x) => '<li>' + x + '</li>').join('') + '</ul>';
 }

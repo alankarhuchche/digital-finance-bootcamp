@@ -1,76 +1,91 @@
 import { cr, dr, change, event, journal, marker, money, recordTransfer, route, state } from './model.ts';
 import type { Lesson } from './model.ts';
 
+// Physical custody points. The customer's notes and the teller drawer are not GL accounts.
 export const cashMap = [
   marker('person', 'Customer', 'person', 'wallet'),
-  marker('drawer', 'Teller drawer', 'drawer', 'till'),
-  marker('safe', 'Branch vault', 'vault', 'vaultRegister'),
+  marker('drawer', 'Teller 01 drawer', 'drawer', 'till'),
 ];
-export const cashLocations = ['till', 'vaultRegister'];
-export const fundamentals: [string, string][] = [
+export const cashLocations = ['till'];
+export const cashNotes: [string, string][] = [
   [
     'Asset and liability',
-    'An asset is a resource the bank controls. Cash on hand can fund a withdrawal. A liability is an obligation. Customer can require the bank to pay her or someone she names. Her positive balance is her asset and the bank’s liability.',
-  ],
-  [
-    'Equity, income and expenses',
-    'Equity is what remains for owners after liabilities. Income increases equity through performance, and expenses reduce it. A £1 fee earned can raise profit. Accepting £1 with a promise to repay £1 leaves profit unchanged.',
-  ],
-  [
-    'Debit and credit',
-    'Debit is the left side of an account and credit the right. Assets and expenses increase on the left. Liabilities, equity and income increase on the right. A credit on Customer’s statement increases what her bank owes her.',
-  ],
-  [
-    'Journal, general ledger and subledger',
-    'A journal records one event in debit and credit lines. The general ledger (GL) collects those lines by account. A customer subledger lists each person’s balance. Adding the subledger again to its GL control would count the same obligation twice.',
+    'An asset is a resource the bank controls. The notes in the drawer can fund the next withdrawal. A liability is an obligation. Customer can ask for her balance in cash or tell the bank to pay someone, so her balance is her asset and the bank’s liability.',
   ],
   [
     'How can two accounts both go up?',
-    'Sending bank receives a physical asset and promises to repay Customer. The cash GL starts at zero and takes a debit. The deposit liability takes a credit. There is no earlier customer account to charge for the cash she brought in.',
+    'Debit is the left side of an account and credit the right. Assets increase on the left. Liabilities, equity and income increase on the right. The bank receives an asset and takes on an equal debt, so cash on hand takes a debit and customer deposits take a credit. Neither is income.',
+  ],
+  [
+    'Journal, general ledger and subledger',
+    'A journal records one event in debit and credit lines. The general ledger (GL) collects those lines by account. The customer subledger lists each person’s balance, and its total must equal the deposit control in the GL. Adding the subledger to the GL would count the same debt twice.',
   ],
   [
     'How would a ledger API book this?',
-    'Both posting lines need valid account identifiers. In a ledger that calls this a transfer, the debit account is teller cash and the credit account is customer deposits. The debit increases the bank’s cash. The credit increases its debt to the customer. If a separate core sends a summary to Finance, the customer entry still needs a traceable link to the GL journal.',
+    'A posting engine needs a valid debit account and credit account. Here the debit account is teller cash and the credit account is customer deposits. If a separate core sends Finance a summary, each customer entry still needs a traceable link to the GL journal.',
   ],
   [
-    'Trial balance and balance sheet',
-    'A trial balance lists closing debit and credit balances for all GL accounts, including income and expenses. The balance sheet groups assets, liabilities and equity at a point in time. Equal totals can still hide a payment booked to the wrong customer.',
+    'Does a vault handover need a GL entry?',
+    'If the bank keeps separate cash accounts for tills and the vault, a £200 handover debits vault cash and credits teller cash. A bank with one pooled cash GL moves the amount between location registers with no GL change. Both designs need a signed handover record and a count at each location.',
+  ],
+  [
+    'What happens to a shortage?',
+    'A count below the register is the bank’s loss to investigate, not the customer’s. This lab keeps the difference open as an exception and posts nothing. A bank that cannot explain it may book it to a cash shortage account under its own procedure. Customer’s balance does not change either way.',
   ],
 ];
-export function firstDeposit(n: bigint): Lesson {
+export function cashCounter(n: bigint): Lesson {
+  const out = n / 5n;
   return {
-    id: 'fundamentals',
-    name: 'Accounting fundamentals',
-    title: 'The first deposit',
+    id: 'cash',
+    name: 'Cash deposit and withdrawal',
+    title: 'Cash across the counter',
     unit: 'GBP',
     default: 100000n,
-    min: 1n,
+    min: 100n,
     max: 100000n,
     intro:
-      'A customer hands the teller £1,000. By the time she leaves, the drawer holds the cash and her account shows £1,000. What would you ask the branch to prove if those two records disagreed?',
+      'Customer pays ' +
+      money(n) +
+      ' in notes into a new account, then takes ' +
+      money(out) +
+      ' back out. Follow each event through the teller drawer, her account and the bank’s general ledger.',
+    assumptions:
+      'Account names and the single posting per event are this lab’s design. A bank may first credit an unallocated cash account and allocate later. The closing books are the same.',
     opening: state(
-      { tellerCash: 0n, vaultCash: 0n, deposits: 0n },
-      { wallet: 100000n, till: 0n, vaultRegister: 0n, maya: 0n }
+      { tellerCash: 0n, deposits: 0n },
+      { wallet: 100000n, till: 0n, maya: 0n }
     ),
     pairs: [],
     markers: cashMap,
     cashLocations,
     openingText:
-      'Customer owns the cash in her hand. The branch has received nothing. The teller drawer, branch vault and bank accounts in this example start at zero.',
+      'Customer holds £1,000 in notes. The bank has no record of her, and Teller 01’s drawer is empty.',
+    proofs: {
+      refs: [
+        ['D01', 'D01 · deposit ' + money(n)],
+        ['W01', 'W01 · withdrawal ' + money(out)],
+      ],
+      stages: [
+        ['voucher', 'Voucher'],
+        ['posting', 'Customer posting'],
+        ['match', 'Matched'],
+      ],
+    },
     stages: [
       event(
         'D01-open',
         'Open account',
-        'The teller creates Customer’s customer record. Opening an empty account changes neither the bank’s assets nor its obligations.',
-        'Account application and customer identifier recorded. No value posted.'
+        'The teller opens an account for Customer. Nothing has changed hands, so nothing posts.',
+        'Account opening record with Customer’s identifier.',
+        { changed: 'A customer record and an account number now exist. Every balance is unchanged.' }
       ),
       event(
         'D01-post',
         'Accept cash',
-        'The teller accepts ' +
+        'Customer hands over ' +
           money(n) +
-          ' into the drawer. Sending bank debits its teller cash asset and credits its deposit liability to the customer. The notes and coins stay in the drawer.',
-        'Counter receipt D01 names Customer and Teller 01. Compare the receipt with the customer posting below.',
+          '. The bank now holds the notes and owes her the same amount on demand.',
+        'Counter receipt D01 names Customer, Teller 01, ' + money(n) + ' and the direction.',
         {
           journals: [journal('alder', dr('tellerCash', n), cr('deposits', n))],
           changes: [change('wallet', -n), change('till', n), change('maya', n)],
@@ -83,21 +98,57 @@ export function firstDeposit(n: bigint): Lesson {
             customer: 'maya',
           },
           mandate: recordTransfer('D01', 'wallet', 'till', n),
-          route: route('person', 'drawer', 'till', 'Cash accepted'),
+          route: route('person', 'drawer', 'till', 'Notes handed over'),
+          marks: [
+            ['D01', 'voucher', 'Counter receipt D01'],
+            ['D01', 'posting', 'Credit to Customer’s account'],
+          ],
         }
       ),
       event(
         'D01-match',
         'Reconcile deposit',
-        'Start with receipt D01. Check whose account was credited, then count the drawer. Try a count of £980 in Reconciliation and see which check fails.',
-        'D01 can be traced to the customer posting. A cash count from the drawer is separate evidence.'
+        'Two separate checks. Does receipt D01 match the account that was credited? Does the drawer hold what its register expects? Try a count of £980.',
+        'Receipt D01 against the customer posting, and a physical count of the drawer.',
+        {
+          changed: 'Evidence only. The receipt is compared with the posting and the drawer can be counted.',
+          task: 'count',
+          marks: [['D01', 'match', 'Receipt matches Customer’s account']],
+        }
+      ),
+      event(
+        'W01',
+        'Withdraw cash',
+        'Customer takes ' +
+          money(out) +
+          ' in notes. The bank’s cash and its debt to her fall by the same amount.',
+        'Withdrawal voucher W01 names Customer, Teller 01 and ' + money(out) + '.',
+        {
+          journals: [journal('alder', dr('deposits', out), cr('tellerCash', out))],
+          changes: [change('maya', -out), change('till', -out), change('wallet', out)],
+          cashReceipt: {
+            ref: 'W01',
+            kind: 'out',
+            amount: out,
+            wallet: 'wallet',
+            till: 'till',
+            customer: 'maya',
+          },
+          mandate: recordTransfer('W01', 'till', 'wallet', out),
+          route: route('drawer', 'person', 'till', 'Notes paid out'),
+          marks: [
+            ['W01', 'voucher', 'Withdrawal voucher W01'],
+            ['W01', 'posting', 'Debit to Customer’s account'],
+          ],
+        }
       ),
     ],
-    question: 'Which balances rise when the bank accepts the cash?',
-    choices: ['Cash on hand and customer deposits', 'Cash on hand and fee income', 'Customer deposits and central bank reserves'],
+    question:
+      'The drawer counts £980 against a register of £1,000. Which record stays at £1,000 whatever the investigation finds?',
+    choices: ['Customer’s account', 'Cash on hand in the GL', 'The notes in the drawer'],
     answer: 0,
-    why: 'The bank debits cash on hand and credits its liability to the customer. The customer subledger identifies whose balance increased.',
-    notes: fundamentals,
-    sources: ['flexcube', 'mambu', 'transferApi', 'cashControls', 'framework', 'ias32', 'm4', 'trial'],
+    why: 'Customer handed over £1,000 and receipt D01 proves it. The £20 is the bank’s difference to explain. Until then this lab leaves the GL as posted and keeps the exception open.',
+    notes: cashNotes,
+    sources: ['flexcube', 'mambu', 'transferApi', 'cashControls', 'bookShortage', 'ias32', 'framework', 'trial'],
   };
 }

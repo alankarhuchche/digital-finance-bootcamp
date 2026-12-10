@@ -2,9 +2,11 @@ export type Currency = 'GBP' | 'USD';
 export type Book = 'alder' | 'beacon' | 'central' | 'issuer';
 export type AccountClass = 'asset' | 'liability' | 'equity' | 'income' | 'expense';
 export type Side = 'Dr' | 'Cr';
+// Book keys (alder, beacon, central, issuer) are stable identifiers. Readers see these default role names,
+// or the lesson's own, for example 'Sending bank (UK)' and 'US correspondent' in the international payment.
 export const bookNames: Record<Book, string> = {
-  alder: 'Sending bank',
-  beacon: 'Receiving bank',
+  alder: 'Customer’s bank',
+  beacon: 'Beneficiary’s bank',
   central: 'Central bank',
   issuer: 'Coin issuer',
 };
@@ -55,12 +57,14 @@ const detail = (name: string, owner: string, currency: Currency = 'GBP', control
   currency,
   control,
 });
+// Names may contain {alder}, {beacon} or {central}. Views replace them with the lesson's role names.
 export const accounts: Record<string, Account> = {
   tellerCash: gl('alder', 'Cash on hand · teller tills', 'cash'),
   vaultCash: gl('alder', 'Cash on hand · vault', 'cash'),
   deposits: gl('alder', 'Customer deposits', 'deposit'),
-  aRes: gl('alder', 'Central bank reserves', 'reserve'),
-  aCap: gl('alder', 'Contributed capital', 'capital'),
+  aRes: gl('alder', 'Reserves at {central}', 'reserve'),
+  aCap: gl('alder', 'Capital', 'capital'),
+  aClearingPayable: gl('alder', 'FPS clearing payable', 'payable'),
   aClearingReceivable: gl('alder', 'FPS clearing receivable', 'receivable'),
   bClearingReceivable: gl('beacon', 'FPS clearing receivable', 'receivable'),
   bClearingPayable: gl('beacon', 'FPS clearing payable', 'payable'),
@@ -70,43 +74,43 @@ export const accounts: Record<string, Account> = {
   interest: gl('alder', 'Interest income', 'interest'),
   gbpFunds: gl('alder', 'Sterling settlement funds', 'nostro'),
   usdFunds: gl('alder', 'Dollar settlement funds', 'nostro', 'USD'),
-  usdRemittancePayable: gl('alder', 'Outgoing USD remittance payable', 'payable', 'USD'),
+  usdRemittancePayable: gl('alder', 'USD payments payable', 'payable', 'USD'),
   usdDeposits: gl('alder', 'Dollar deposits', 'deposit', 'USD'),
-  fxIncome: gl('alder', 'FX trading income', 'trading'),
-  fxLoss: gl('alder', 'FX trading loss', 'tradingLoss'),
+  fxIncome: gl('alder', 'FX income', 'trading'),
+  fxLoss: gl('alder', 'FX loss', 'tradingLoss'),
   gbpBridge: gl('alder', 'Sterling conversion account', 'conversionLiability'),
   usdBridge: gl('alder', 'Dollar conversion account', 'conversionAsset', 'USD'),
-  funding: gl('alder', 'Funding Nostro at Receiving bank', 'nostro', 'USD'),
-  nostro: gl('alder', 'Settlement Nostro at Receiving bank', 'nostro', 'USD'),
+  nostro: gl('alder', 'USD Nostro at {beacon}', 'nostro', 'USD'),
   tokens: gl('alder', 'Tokenised deposit omnibus', 'tokens'),
   fee: gl('alder', 'Correspondent service expense', 'serviceCost'),
-  bRes: gl('beacon', 'Central bank reserves', 'reserve'),
-  bCap: gl('beacon', 'Contributed capital', 'capital'),
+  bRes: gl('beacon', 'Reserves at {central}', 'reserve'),
+  bCap: gl('beacon', 'Capital', 'capital'),
   bDeposits: gl('beacon', 'Customer deposits', 'deposit'),
-  bUsdDeposits: gl('beacon', 'Dollar deposits', 'deposit', 'USD'),
-  bFunds: gl('beacon', 'Dollar liquid assets', 'cash', 'USD'),
-  vFunding: gl('beacon', 'Sending bank funding Vostro', 'vostro', 'USD'),
-  vostro: gl('beacon', 'Sending bank settlement Vostro', 'vostro', 'USD'),
+  bUsdDeposits: gl('beacon', 'Customer deposits (USD)', 'deposit', 'USD'),
+  bFunds: gl('beacon', 'Federal Reserve balance', 'cash', 'USD'),
+  bIncoming: gl('beacon', 'Incoming payments awaiting credit', 'payable', 'USD'),
+  vostro: gl('beacon', 'Vostro · {alder}', 'vostro', 'USD'),
   securities: gl('central', 'Securities held', 'securities'),
-  rA: gl('central', 'Reserve account of Sending bank', 'reserveDeposit'),
-  rB: gl('central', 'Reserve account of Receiving bank', 'reserveDeposit'),
-  backing: gl('issuer', 'Bank deposit at Sending bank', 'backing'),
+  rA: gl('central', 'Reserve account · {alder}', 'reserveDeposit'),
+  rB: gl('central', 'Reserve account · {beacon}', 'reserveDeposit'),
+  backing: gl('issuer', 'Deposit at {alder}', 'backing'),
   coins: gl('issuer', 'Stablecoins redeemable', 'redemption'),
 };
+// Record keys such as maya and leo are stable identifiers kept from the first version of the lab.
+// Readers see the names below. Owners are identity keys for instructions. 'Bank' marks the bank's own registers.
 export const details: Record<string, Detail> = {
-  wallet: detail('Cash in hand', 'Customer'),
-  till: detail('Teller 01 register', 'Sending bank', 'GBP', 'tellerCash'),
-  vaultRegister: detail('Vault register', 'Sending bank', 'GBP', 'vaultCash'),
-  maya: detail('Customer’s deposit', 'Customer', 'GBP', 'deposits'),
-  leo: detail('Beneficiary’s deposit', 'Beneficiary', 'GBP', 'deposits'),
-  leoB: detail('Beneficiary at Receiving bank', 'Beneficiary', 'GBP', 'bDeposits'),
-  mayaUSD: detail('Customer’s dollar deposit', 'Customer', 'USD', 'usdDeposits'),
-  leoUSD: detail('Beneficiary at Receiving bank', 'Beneficiary', 'USD', 'bUsdDeposits'),
-  statement: detail('Last statement • settlement', 'Sending bank', 'USD'),
-  fundStmt: detail('Last statement • funding', 'Sending bank', 'USD'),
+  wallet: detail('Notes in Customer’s hand', 'Customer'),
+  till: detail('Teller 01 register', 'Bank', 'GBP', 'tellerCash'),
+  vaultRegister: detail('Vault register', 'Bank', 'GBP', 'vaultCash'),
+  maya: detail('Customer’s account', 'Customer', 'GBP', 'deposits'),
+  leo: detail('Beneficiary’s account', 'Beneficiary', 'GBP', 'deposits'),
+  leoB: detail('Beneficiary’s account', 'Beneficiary', 'GBP', 'bDeposits'),
+  mayaUSD: detail('Customer’s dollar account', 'Customer', 'USD', 'usdDeposits'),
+  leoUSD: detail('Beneficiary’s USD account', 'Beneficiary', 'USD', 'bUsdDeposits'),
+  statement: detail('Correspondent statement balance', 'Bank', 'USD'),
   tMaya: detail('Customer’s deposit tokens', 'Customer', 'GBP', 'tokens'),
   tLeo: detail('Beneficiary’s deposit tokens', 'Beneficiary', 'GBP', 'tokens'),
-  issuerDeposit: detail('Issuer’s bank deposit', 'Issuer', 'GBP', 'deposits'),
+  issuerDeposit: detail('Coin issuer’s account', 'Issuer', 'GBP', 'deposits'),
   sLeo: detail('Beneficiary’s stablecoins', 'Beneficiary', 'GBP', 'coins'),
 };
 export const classes: AccountClass[] = ['asset', 'liability', 'equity', 'income', 'expense'];
@@ -168,6 +172,8 @@ export interface Item {
   to: string;
   amount: bigint;
   currency: Currency;
+  // The payer's side when it is debited in another currency, for example £1,000 for a $1,200 payment.
+  source?: { amount: bigint; currency: Currency };
 }
 export interface Allocation {
   record: string;
@@ -178,14 +184,20 @@ export interface Mandate {
   allocations: Allocation[];
 }
 export type Status = 'pending' | 'unknown' | 'rejected' | 'settled' | 'refunded';
+export interface RailLeg {
+  account: string;
+  side: Side;
+  amount: bigint;
+}
+// The posting contract for one instruction. The engine accepts an operation event only if its
+// lines are exactly the legs for that transition, so a retry cannot debit the customer twice.
 export interface Rail {
   payer: string;
   payee: string;
-  payable: string;
-  senderReserve: string;
-  receiverReserve: string;
-  centralSender: string;
-  centralReceiver: string;
+  debit: RailLeg[];
+  settled: RailLeg[];
+  refunded: RailLeg[];
+  proofs: { settled: string[]; rejected: string[] };
 }
 export interface Operation {
   ref: string;
@@ -196,7 +208,7 @@ export interface Proof {
   ref: string;
   attempt: number;
   outcome: 'settled' | 'rejected';
-  source: 'settlement ledger';
+  source: string;
 }
 export interface Event {
   id: string;
@@ -220,6 +232,14 @@ export interface Event {
   operation?: Operation;
   proof?: Proof;
   route?: { from: string; to: string; ref: string; label: string };
+  // For a step without a posting: what changed, in a phrase that does not repeat the narration.
+  changed?: string;
+  // Evidence gained at this step: [payment reference, stage key, document].
+  marks?: [string, string, string][];
+  // What an operator can actually see at this step, as distinct from the simulated books.
+  knows?: string[];
+  // An inline task for the reader at this step.
+  task?: 'count' | 'statement';
 }
 export interface State {
   gl: Record<string, bigint>;
@@ -256,6 +276,16 @@ export interface Lesson {
   why: string;
   notes: [string, string][];
   sources: string[];
+  // Role names for this story, and the line that says which parts are illustrative.
+  roles?: Partial<Record<Book, string>>;
+  assumptions: string;
+  // What closes each in-flight account, shown beside it in Still open.
+  open?: Record<string, string>;
+  // Evidence table: stages (rows) and payment references (columns). A reference can list
+  // stages that do not apply to it, such as a beneficiary credit for an FX trade.
+  proofs?: { refs: [ref: string, label: string, skip?: string[]][]; stages: [string, string][] };
+  // Statement samples for the reconciliation task. The first is the statement as received.
+  samples?: { id: string; label: string; items: Item[] }[];
 }
 export const dr = (account: string, amount: bigint): Line => ({ account, side: 'Dr', amount });
 export const cr = (account: string, amount: bigint): Line => ({ account, side: 'Cr', amount });
@@ -289,6 +319,7 @@ export const route = (from: string, to: string, ref: string, label: string): Eve
   ref,
   label,
 });
+export const leg = (account: string, side: Side, amount: bigint): RailLeg => ({ account, side, amount });
 export const recordTransfer = (ref: string, from: string, to: string, amount: bigint): Mandate => ({
   instruction: {
     ref,
