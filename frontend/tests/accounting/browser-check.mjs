@@ -87,14 +87,25 @@ const event = (method) =>
     listeners.add(f);
   });
 const errors = [];
+// The dev server forwards /api/ to the site backend, which a local run does not start.
+// Those failures are listed in the report but not counted.
+const backendCalls = new Set();
 listeners.add((msg) => {
   if (msg.sessionId !== sessionId) return;
   if (msg.method === 'Runtime.exceptionThrown') errors.push(msg.params.exceptionDetails.exception?.description ?? msg.params.exceptionDetails.text);
   if (msg.method === 'Runtime.consoleAPICalled' && msg.params.type === 'error')
     errors.push(msg.params.args.map((a) => a.value ?? a.description).join(' '));
+  // Failed loads reach the browser log, not the page console.
+  if (msg.method === 'Log.entryAdded' && msg.params.entry.level === 'error') {
+    const { source, text, url = '' } = msg.params.entry;
+    const path = url ? new URL(url).pathname : '';
+    if (source === 'network' && path.startsWith('/api/')) backendCalls.add(path);
+    else errors.push(text + (url ? ' · ' + url : ''));
+  }
 });
 await page('Page.enable');
 await page('Runtime.enable');
+await page('Log.enable');
 // Page-side helpers. textContent, not innerText, so CSS capitals do not change what is compared.
 await page('Page.addScriptToEvaluateOnNewDocument', {
   source: `window.__la = {
@@ -314,8 +325,9 @@ await check('Phone: a chapter jump stops below the site menu button', async () =
   expect(m.heading >= m.menu, 'heading at ' + m.heading + 'px, menu button ends at ' + m.menu + 'px');
 }, offline && 'the single-file export has no site menu button');
 
-await check('No console errors or uncaught exceptions', () => {
+await check('No console errors, uncaught exceptions or failed loads', () => {
   expect(errors.length === 0, errors.slice(0, 3).join(' | '));
+  if (backendCalls.size) return 'not counted: ' + [...backendCalls].join(', ') + ' failed with no site backend running';
 });
 
 const version = (await send('Browser.getVersion')).product;
