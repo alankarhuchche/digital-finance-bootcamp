@@ -96,9 +96,10 @@ async function viewport(width, height, touch = false) {
 const reducedMotion = (on) => page('Emulation.setEmulatedMedia', { media: '', features: [{ name: 'prefers-reduced-motion', value: on ? 'reduce' : '' }] });
 
 // Stands in for the server and counts sounds. `mode` picks what the server does with a question, and
-// `hold` keeps it waiting. A check's own setup runs here too, before any of the page's scripts.
+// `hold` keeps it waiting. `retryAfter` is sent with an error status. A check's own setup runs here
+// too, before any of the page's scripts.
 await page('Page.addScriptToEvaluateOnNewDocument', {
-  source: `window.t = { asks: [], checks: 0, sounds: 0, mode: 'answer', answer: 'An answer from the page.', hold: false, hidden: false };
+  source: `window.t = { asks: [], checks: 0, sounds: 0, mode: 'answer', answer: 'An answer from the page.', hold: false, hidden: false, retryAfter: null };
   eval(sessionStorage.getItem('setup') ?? '');
   const network = window.fetch;
   window.fetch = async (url, init) => {
@@ -109,7 +110,7 @@ await page('Page.addScriptToEvaluateOnNewDocument', {
     do await new Promise((resolve) => setTimeout(resolve, 20)); while (t.hold && !init.signal?.aborted);
     if (init.signal?.aborted) throw new DOMException('', 'AbortError');
     if (t.mode === 'offline') throw new TypeError('Failed to fetch');
-    if (typeof t.mode === 'number') return new Response('{"error":"x"}', { status: t.mode });
+    if (typeof t.mode === 'number') return new Response('{"error":"x"}', { status: t.mode, headers: t.retryAfter ? { 'Retry-After': t.retryAfter } : {} });
     return new Response(JSON.stringify({ answer: t.mode === 'uncovered' ? "That isn't covered on this page." : t.answer }));
   };
   const Audio = window.AudioContext;
@@ -220,6 +221,21 @@ await check('admits what it can’t do, and gives the question back', async () =
     expect((await js(`pa.find('.chat-input').value`)) === kept, mode + ': the box holds the wrong text');
     expect(['unsure', 'asleep'].includes(await js('pa.mood()')), mode + ': it looks pleased');
   }
+});
+
+await check('says when to ask again after too many questions', async () => {
+  await visit('/topic/forms-of-money');
+  await click('.pa-bot');
+  for (const [retryAfter, when] of [['20', 'in a minute'], ['200', 'in about 4 minutes'], ['43200', 'in about 12 hours'], [null, 'in a few minutes']]) {
+    await js(`t.mode = 429; t.retryAfter = ${JSON.stringify(retryAfter)}; pa.ask('Why?')`);
+    await until(`!document.querySelector('.chat-msg-pending') && pa.mood() !== 'thinking'`);
+    const said = await js('pa.last()');
+    expect(said === `I’ve answered as many questions as I can for now. Try again ${when}. Your question is back in the box.`, retryAfter + ': ' + said);
+    expect((await js(`pa.find('.chat-input').value`)) === 'Why?', retryAfter + ': the question is not back in the box');
+    expect((await js('pa.mood()')) === 'unsure', retryAfter + ': it looks ' + (await js('pa.mood()')));
+  }
+  expect((await js('t.asks.length')) === 4, 'it asked again by itself');
+  await shot('5-too-many');
 });
 
 await check('hides with a sound, stays hidden across pages, and comes back', async () => {

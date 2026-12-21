@@ -274,6 +274,7 @@ export function renderChatWidget(
       });
       if (res.status === 503) return { text: 'I can’t answer questions here yet. Everything on the page still works.', mood: 'asleep' };
       if (res.status === 502) return { text: 'I can’t answer right now because the AI model isn’t available. Everything on the page still works.', mood: 'asleep' };
+      if (res.status === 429) return { text: `I’ve answered as many questions as I can for now. Try again ${waitFor(res.headers.get('Retry-After'))}. Your question is back in the box.`, mood: 'unsure', retry: true };
       if (!res.ok) throw Error(`HTTP ${res.status}`);
       const { answer } = await res.json() as { answer?: string };
       if (!answer) throw Error('empty answer');
@@ -373,7 +374,20 @@ export function renderChatWidget(
   };
 }
 
-/** An empty question tells us whether the server can answer, without calling the AI model. */
+/**
+ * When to ask again after a 429, from Retry-After in seconds, which the server sends with its limits on
+ * questions. A 429 without it gets a plain estimate.
+ */
+function waitFor(retryAfter: string | null): string {
+  const seconds = Number(retryAfter);
+  if (!retryAfter || !Number.isFinite(seconds) || seconds <= 0) return 'in a few minutes';
+  if (seconds <= 60) return 'in a minute';
+  if (seconds < 3600) return `in about ${Math.ceil(seconds / 60)} minutes`;
+  const hours = Math.round(seconds / 3600);
+  return hours === 1 ? 'in about an hour' : `in about ${hours} hours`;
+}
+
+/** An empty question tells us whether the server can answer, without calling the AI model. Never counted or refused by the server’s limits. */
 async function canAnswer(signal: AbortSignal): Promise<boolean> {
   try {
     const res = await fetch('/api/chat', {

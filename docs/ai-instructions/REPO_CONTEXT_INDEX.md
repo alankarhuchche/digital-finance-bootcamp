@@ -108,6 +108,7 @@ Reference this file at the start of any implementation run to locate the files y
 | `frontend/tests/assistant/page-text.test.ts` | Runs with `npm test`. Fails if a topic's content doesn't reach the assistant |
 | `frontend/tests/assistant/browser-check.mjs` | Run by hand against the dev server after changing any of the above |
 | `backend/src/main/java/com/dfl/bootcamp/ChatPrompt.java` | What the AI model is told, and the limits on what a browser can send it |
+| `backend/src/main/java/com/dfl/bootcamp/ChatLimits.java` | How many questions reach the AI model, per caller address and per day, and where the caller's address is read from. Settings are in `application.properties`. Over a limit, `/api/chat` answers 429 with `Retry-After` |
 | `frontend/tests/assistant/ask-live.mjs` | Asks the real model 53 questions. Run by hand after changing the prompt or how passages are picked. Costs money |
 
 ---

@@ -107,6 +107,46 @@ fail at deploy time with a permission error, even if the secret exists.
 
 ---
 
+## 3c. Put a ceiling on what the Gemini key can spend
+
+The server limits chat questions itself (see the note under step 7), but it
+counts in memory, so those limits are approximate. Only Google Cloud can stop
+the spending. These steps were checked against Google's documentation on
+21 December 2026.
+
+**A spend cap stops Gemini calls.** In the console, open **Billing > Budgets &
+alerts** for the billing account and create a budget:
+
+1. Define: choose **Spend cap enforcement**, not *Alerts only*, and name it.
+2. Scope: this project and the service **Gemini API**.
+3. Amount: a monthly figure below the most you would accept. Google enforces
+   the cap from estimated costs, not instantly, and bills any overage.
+4. Finish. Google emails at 50%, 80% and 100% of the figure.
+
+Once the cap is reached, Gemini calls from this project pause until the 1st
+of the next month, and the robot tells readers it can't answer. To resume
+sooner, edit the budget and choose **Lift spend cap**. This needs the Billing
+Account Administrator role. Google AI Studio's **Spend** page offers a similar
+cap, marked experimental. Source:
+[Manage spend cap budgets](https://docs.cloud.google.com/billing/docs/how-to/budgets-spend-caps).
+
+**A budget alert warns but stops nothing.** Create a second budget, choose
+**Alerts only**, scope it to the whole project, enter a monthly amount, keep
+the email thresholds and finish. Google states that an alerts-only budget does
+not cap spending, and its emails can arrive hours after the cost. Source:
+[Create, edit, or delete budgets and budget alerts](https://docs.cloud.google.com/billing/docs/how-to/budgets).
+
+**A lower request quota is optional, and Google may not offer it.** Google
+documents lowering a quota under **IAM & Admin > Quotas & System Limits**:
+filter by **Service** (Generative Language API), tick the quota, choose
+**Edit**, enter the **New value**, then **Done** and **Submit request**. The
+same page says Google AI Studio manages Gemini API quotas separately and that
+quota overrides are not available for every service, so the Gemini API may not
+accept a lower value. Source:
+[View and manage quotas](https://docs.cloud.google.com/docs/quotas/view-manage).
+
+---
+
 ## 4. Create an Artifact Registry repository
 
 This is where the built Docker image actually lives.
@@ -192,6 +232,18 @@ Notes on the flags:
 - `--set-secrets` — pulls the Gmail App Password from Secret Manager at
   runtime rather than baking it into an env var anyone with read access to
   the service config could see
+
+> **Chat limits.** The server gives each caller address 30 questions per
+> 10 minutes (one every 20 seconds once the 30 are used), and each running
+> copy makes at most 500 Gemini calls per UTC day. Over either limit the robot
+> tells the reader when to try again. To change them, add
+> `CHAT_VISITOR_QUESTIONS`, `CHAT_VISITOR_WINDOW_MINUTES` or
+> `CHAT_DAILY_QUESTIONS` to `--set-env-vars`. Each copy counts on its own and
+> starts from zero after a restart, so with `--max-instances=2` the daily
+> figure can be reached more than once a day. The spend cap in step 3c is the
+> hard stop. `CHAT_FORWARDED_FOR_POSITION` says where the caller's address sits
+> in `X-Forwarded-For`. Leave it at 1 unless a load balancer or other proxy is
+> put in front of the service.
 
 If the deploy succeeds, `gcloud` prints a **Service URL** — that's the live
 site.
@@ -285,6 +337,22 @@ Visit the Service URL from step 7 and check, in order:
    `alankarhuchche@gmail.com` — this is the one part of the whole app that
    depends on a third-party credential (the Gmail App Password) working
    correctly end to end
+6. **Optional: check that the chat limit can't be dodged** with a made-up
+   address. Set `SERVICE_URL` to the Service URL from step 7. Each of these
+   61 questions claims a different address in `X-Forwarded-For`. Only the
+   questions the server answers reach Gemini, which costs a few US cents:
+
+   ```bash
+   for i in $(seq 1 61); do curl -s -o /dev/null -w "%{http_code} " -H "Content-Type: application/json" -H "X-Forwarded-For: 198.51.100.$i" -d '{"moduleId":"forms-of-money","question":"What is this page about?"}' "$SERVICE_URL/api/chat"; done; echo
+   ```
+
+   Expect a run of `200`s, then `429`s. The first `429` usually comes after 30
+   to 40 questions, because the allowance refills one question every 20
+   seconds while the loop runs, and later if two copies of the server share
+   the requests. If all 61 come back `200`, run the loop again at once.
+   Another run of only `200`s means the server is counting the made-up
+   addresses: check `CHAT_FORWARDED_FOR_POSITION` and what sits in front of
+   the service.
 
 If the counter shows "unavailable" specifically, that's almost always
 either the Firestore database not existing yet (step 2) or the service
