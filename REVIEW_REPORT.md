@@ -488,7 +488,7 @@ Console and network errors during the run (deduplicated): `Failed to load resour
 | 3 | Resolve the two Codex threads | Automated resolve was blocked by a permission check | Owner resolves on GitHub, or grants permission |
 | 4 | Attribution in pushed commits and the PR body (§5, item 17) | Rewriting pushed history needs a force-push | Owner decision |
 | 5 | Stage-aware Gemini answers from server-owned GBTD context | Needs a change to `ChatResource.java` and a server resource (pack contract, phase C). Not approved. | Separate approved phase. Today the chat works as on every other topic: browser-supplied page text, now including the chapters' interactive copy, plus an "Ask about this" prefill on each chapter. |
-| 6 | Gemini rate limits and spend controls | Not evidenced in the repository (pack §5) | Operational check before release |
+| 6 | Gemini rate limits and spend controls | Not evidenced in the repository (pack §5) | Partly resolved on 21 December 2026: the server now limits questions per caller address and per day (`ChatLimits.java`). Those counts are approximate, so a spend cap on the Gemini API is still an owner step in Google Cloud (DEPLOY.md, step 3c) |
 | 7 | Source re-verification | The claim register is a 7 Nov 2026 snapshot; C11 says reverify on build | Owner or domain reviewer checks §4 against current sources |
 | 8 | New page title "GBTD tokenised deposits" and summary | The page now covers more than the conditional payment | Owner approval |
 | 9 | 16px phone gutter on the wide layout only | Other topics keep 40px; GBTD needs the width for its visuals | Owner approval |
